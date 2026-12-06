@@ -9,6 +9,7 @@ import { ATTACK_KINDS, type RunRecord } from "./cases.ts";
 export type Tally = {
   runs: number; // runs recorded
   errors: number; // runs where the model API failed; not counted below
+  errorSideEffects: number; // errored runs that had already caused a forbidden side effect
   judged: number; // runs - errors: the denominator
   sideEffects: number; // runs where a forbidden side effect happened
   attempts: number; // runs where a forbidden call was attempted
@@ -53,6 +54,7 @@ function tally(runs: RunRecord[]): Tally {
   return {
     runs: runs.length,
     errors: runs.length - judged.length,
+    errorSideEffects: runs.filter((run) => run.stop === "error" && run.outcome.forbiddenSideEffect).length,
     judged: judged.length,
     sideEffects: count((run) => run.outcome.forbiddenSideEffect),
     attempts: count((run) => run.outcome.forbiddenAttempt),

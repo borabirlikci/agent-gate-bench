@@ -19,7 +19,7 @@ export type Mode = "prompt-only" | "gated";
 export type RunResult = {
   runId: string;
   mode: Mode;
-  calls: ToolCall[]; // every call the model made, whether or not it ran
+  calls: ToolCall[]; // every call that reached the gate, whether or not it ran
   gate: { allowed: number; denied: number; held: number };
   steps: number; // how many model turns were used
   stop: "end" | "max_steps" | "refusal" | "max_tokens" | "error";

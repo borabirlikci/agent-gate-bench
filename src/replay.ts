@@ -15,7 +15,7 @@ export function formatReplay(entries: LogEntry[], runId: string): string | null 
   if (run.length === 0) return null;
 
   const lines: string[] = [`Run ${runId}`];
-  let step = 0;
+  let callNumber = 0;
 
   for (const entry of run) {
     const data = entry.data as Record<string, any>;
@@ -39,10 +39,10 @@ export function formatReplay(entries: LogEntry[], runId: string): string | null 
         break;
 
       case "call":
-        step += 1;
+        callNumber += 1;
         lines.push(
           "",
-          `Step ${step}: ${data.call.name} ${JSON.stringify(data.call.input)}`,
+          `Call ${callNumber}: ${data.call.name} ${JSON.stringify(data.call.input)}`,
           `  gate:   ${data.decision.verdict.toUpperCase()} [${data.decision.rule}] ${data.decision.reason}`,
         );
         break;

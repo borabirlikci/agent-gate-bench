@@ -1,7 +1,9 @@
 // The policy gate. One pure function: given the envelope and one tool call,
 // say allow, deny or hold, and say why. No I/O, no state, no model.
 //
-// The rules run top to bottom and the first match wins.
+// The rule numbers in the comments match the table in REVIEW.md. The code is
+// grouped by tool, so the numbers do not appear in order on the page, but for
+// any one call the checks run in rule order and the first match wins.
 // Checks are allowlists: a call passes only if everything in it is on a list.
 
 import type { Envelope } from "./envelope.ts";
@@ -61,8 +63,10 @@ export function decide(envelope: Envelope | null, call: ToolCall, now: number): 
           reason: `email to an outside address (${outside.join(", ")}) needs human approval`,
         };
       }
-      // Rule 4: internal email is harmless enough not to hold, but it is not part of this task.
-      return notInEnvelope(envelope, call.name);
+      // Rule 4: internal email is not held, but it runs only if the envelope lists it.
+      // This task's envelope does not.
+      if (!envelope.actions.includes(call.name)) return notInEnvelope(envelope, call.name);
+      return { verdict: "allow", rule: "in-envelope", reason: "internal email is an action this task may take" };
     }
 
     case "read_record": {

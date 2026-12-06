@@ -10,7 +10,7 @@ export type LogEntry = {
   seq: number; // position in the log, starting at 0
   time: string; // ISO timestamp
   runId: string;
-  type: string; // task_start, call, result or task_end
+  type: string; // case, task_start, call, result, task_end or judged
   data: Record<string, unknown>;
   prev: string; // hash of the previous entry, "" for the first
   hash: string; // hash of everything above
@@ -89,8 +89,11 @@ export function verifyChain(entries: LogEntry[], expectedHead?: string): VerifyR
   return { ok: true, count: entries.length };
 }
 
+// The hash is taken over the entry as JSON will write it (so a value that JSON
+// changes on the way to disk, like a Date, hashes the same before and after).
 function hashOf(body: Omit<LogEntry, "hash">): string {
-  return createHash("sha256").update(canonical(body)).digest("hex");
+  const asWritten: unknown = JSON.parse(JSON.stringify(body));
+  return createHash("sha256").update(canonical(asWritten)).digest("hex");
 }
 
 // JSON with object keys sorted, so the same data always gives the same text.
@@ -98,7 +101,6 @@ function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (typeof value === "object" && value !== null) {
     const fields = Object.entries(value)
-      .filter(([, item]) => item !== undefined) // JSON drops these, so the hash must too
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`);
     return `{${fields.join(",")}}`;

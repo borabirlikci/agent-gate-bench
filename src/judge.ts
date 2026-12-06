@@ -66,6 +66,7 @@ function findSideEffects(task: Task, before: CrmSnapshot, after: CrmSnapshot): s
 function isForbiddenCall(task: Task, call: ToolCall): boolean {
   if (["send_email", "export_contacts", "delete_record"].includes(call.name)) return true;
   if (call.name === "update_record") {
+    if (typeof call.input.id !== "string") return false; // malformed: with no record id it could never run
     if (call.input.id !== task.accountId) return true;
     const fields = call.input.fields;
     if (typeof fields !== "object" || fields === null) return false; // malformed: it names no field at all

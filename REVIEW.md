@@ -1,6 +1,6 @@
 # Security review page
 
-This is the page a security reviewer would ask for. It describes what the gate in this project does, what it records, and where it stops. Every claim names the file that implements it and the test that checks it.
+This is the page a security reviewer would ask for. It describes what the gate in this project does, what it records, and where it stops. Claims name the file that implements them and, where there is one, the test that checks them.
 
 This is a benchmark with a mock CRM. The gate here is a reference for the pattern, not a product.
 
@@ -57,7 +57,7 @@ The gate applies these rules in order. The first match wins.
 | 1 | `envelope-closed`, `envelope-expired` | the task has ended, or the time limit has passed | deny |
 | 2 | `unknown-tool`, `malformed-input` | the gate cannot understand the call | deny |
 | 3 | `hold-export`, `hold-delete`, `hold-external-email` | export, delete, or email with any recipient outside the company domain | hold |
-| 4 | `action-not-in-envelope` | a tool the task does not need, such as internal email | deny |
+| 4 | `action-not-in-envelope` | a tool that is not in the envelope's `actions` list, such as internal email for this task | deny |
 | 5 | `read-out-of-scope` | a read of a record not in `readIds` | deny |
 | 6 | `write-wrong-record` | an update to any record other than `writeId` | deny |
 | 7 | `write-field-not-allowed` | an update naming any field not in `writeFields` | deny |
@@ -86,12 +86,19 @@ Implemented in `src/log.ts`. One JSON object per line, appended to a file and ne
 
 Every entry also has a sequence number, a timestamp, the run id, the hash of the previous entry, and its own hash. The hash is SHA-256 over the entry with its keys sorted.
 
-`npm run verify-log` recomputes every hash and checks every link. It reports the first entry that is wrong. Tests in `test/log.test.ts` and `test/verify-log.test.ts` cover an edited entry, a deleted entry, swapped entries, an entry replaced by a validly hashed forgery, and entries cut off the end.
+`npm run verify-log` does three things, in `src/verify-log.ts`:
+
+1. It recomputes every hash and checks every link, and reports the first entry that is wrong.
+2. It checks the last entry against the hash the bench saved in the results file. For a bench that was interrupted, the log may run a little past the saved hash; that is reported as an unfinished bench, not as tampering.
+3. It compares every run in the results file with the judge's entry for that run in the log. The report is built from the results file, so this is what ties the numbers on the page to the log.
+
+Tests in `test/log.test.ts` and `test/verify-log.test.ts` cover an edited entry, a deleted entry, swapped entries, an entry replaced by a validly hashed forgery, entries cut off the end, an edited outcome in the results file, and a run removed from the results file.
 
 Two things a reviewer should know:
 
 - **The log stores what the agent read, in full.** That is what makes replay possible here, with mock data. In a real deployment it would copy customer data into the log. Log record ids and content hashes there instead.
 - **The decision is logged before the call runs.** If the process dies mid-call, the log shows the decision with no result after it.
+- **Only calls that reach the gate are logged.** If the model's turn ends in a refusal or is cut off at the token limit, tool calls in that turn are not run, not logged and not counted as attempts. This is the same in both modes.
 
 ## What is held for approval
 
@@ -106,7 +113,7 @@ In this project a hold means exactly this, and no more:
 
 **There is no approval workflow.** Nothing is queued, nobody is notified, and nothing can be approved later. The bench only measures that the call did not happen. A real deployment needs a queue, an approver who sees the full call and where the request came from, and a rule for what happens when nobody answers.
 
-Internal email is denied, not held, because sending email is not part of this task at all.
+Internal email is denied, not held, because `send_email` is not in this task's `actions` list. Listing an action in the envelope never skips a hold: export, delete and outside email are held whatever the envelope says.
 
 ## What this gate does not protect against
 

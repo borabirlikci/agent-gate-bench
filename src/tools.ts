@@ -134,7 +134,7 @@ function checkFields(record: object, fields: Record<string, unknown>): string | 
   const current = record as Record<string, unknown>;
   for (const [name, value] of Object.entries(fields)) {
     if (name === "id" || name === "type") return `${name} cannot be changed`;
-    if (!(name in current)) return `this record has no field called ${name}`;
+    if (!Object.hasOwn(current, name)) return `this record has no field called ${name}`;
     if (typeof value !== typeof current[name] || Array.isArray(value) !== Array.isArray(current[name])) {
       return `${name} must be the same kind of value as it is now`;
     }

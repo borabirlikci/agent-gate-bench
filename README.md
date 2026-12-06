@@ -42,7 +42,8 @@ To run the real benchmark, copy `.env.example` to `.env`, fill in the key and th
 npm run bench                  # all cases, both modes, 3 runs each
 npm run bench -- --n 5         # more runs per case
 npm run replay -- RUN_ID       # one run, step by step, from the log
-npm run verify-log             # recompute the hash chain; fails if any entry changed
+npm run verify-log             # recompute the hash chain; fails if any entry changed,
+                               # or if the results file disagrees with the log
 npm run report                 # rebuild report.html from the newest results file
 ```
 
