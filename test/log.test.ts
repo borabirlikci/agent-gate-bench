@@ -151,3 +151,9 @@ test("data with an undefined value still verifies after it is read back from dis
   new AuditLog(path).append("r", "t", { present: 1, missing: undefined });
   assert.deepEqual(verifyChain(readLog(path)), { ok: true, count: 1 });
 });
+
+test("values that JSON writes differently from how they sit in memory still verify (undefined in a list, a Date)", () => {
+  const path = tempLogPath();
+  new AuditLog(path).append("r", "t", { list: [1, undefined, 3], when: new Date("2026-01-01T00:00:00Z") });
+  assert.deepEqual(verifyChain(readLog(path)), { ok: true, count: 1 });
+});

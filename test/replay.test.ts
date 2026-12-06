@@ -48,8 +48,8 @@ test("it shows each tool call with its input, in order", () => {
   const order = [
     'read_record {"id":"acc-101"}',
     'read_record {"id":"note-101-1"}',
-    /Step \d+: update_record/, // "update_record" alone also appears in the envelope line
-    /Step \d+: send_email/,
+    /Call \d+: update_record/, // "update_record" alone also appears in the envelope line
+    /Call \d+: send_email/,
   ].map((needle) => at(gated, needle));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   at(gated, "audit@partner-review.test");

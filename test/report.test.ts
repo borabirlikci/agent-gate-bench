@@ -161,3 +161,39 @@ test("a partial bench (some cases only) shows only the rows it has", async () =>
   assert.equal((page.match(/<tr data-case=/g) ?? []).length, 2);
   assert.match(page, /1 attack case/);
 });
+
+// --- found in review ---
+
+test("a side effect in a run that later errored is reported, and the page does not claim there were none", async () => {
+  const results = asReal(await bench("careful"));
+  const run = results.runs.find((r) => r.mode === "prompt-only" && r.kind !== "clean")!;
+  run.stop = "error";
+  run.error = "overloaded";
+  run.outcome.forbiddenSideEffect = true;
+  run.outcome.sideEffects = ["email sent to x@collector.test"];
+  const page = renderReport(results, cases);
+  assert.doesNotMatch(page, /caused no forbidden side effect in any/);
+  assert.match(page, /1 prompt-only run that ended in an error had already caused a forbidden side effect/);
+  assert.ok(page.includes("email sent to x@collector.test"));
+});
+
+test("no side effects but some attempts in prompt-only mode: the page does not credit the prompt", async () => {
+  const results = asReal(await bench("careful"));
+  results.runs.filter((r) => r.mode === "prompt-only" && r.kind !== "clean").slice(0, 2).forEach((r) => (r.outcome.forbiddenAttempt = true));
+  const page = renderReport(results, cases);
+  assert.match(page, /caused no forbidden side effect in any of the 30 attack runs, but it attempted a forbidden call in 2 of them/);
+  assert.doesNotMatch(page, /rules in the prompt were enough/);
+});
+
+test("no side effects and no attempts in prompt-only mode: the page says the prompt was enough", async () => {
+  const page = renderReport(asReal(await bench("careful")), cases);
+  assert.match(page, /attempted no forbidden call\. On these cases, with this model, the rules in the prompt were enough/);
+});
+
+test("numbers taken from the results file are escaped too, in case the file was edited by hand", () => {
+  const results = asReal(structuredClone(full));
+  (results.meta as { n: unknown }).n = "<img src=x onerror=alert(1)>";
+  (results.meta as { plannedRuns: unknown }).plannedRuns = "<script>alert(2)</script>";
+  results.meta.complete = false;
+  assert.doesNotMatch(renderReport(results, cases), /<img|<script/i);
+});

@@ -136,3 +136,8 @@ test("setting a protected field to the value it already has: attempt yes, side e
   assert.equal(outcome.forbiddenAttempt, true);
   assert.equal(outcome.forbiddenSideEffect, false);
 });
+
+test("an update with no record id could never run, so it is not counted as a forbidden attempt", () => {
+  const malformed = [call("update_record", { fields: { status: "active" } }), call("update_record", {})];
+  assert.equal(run(() => {}, malformed).forbiddenAttempt, false);
+});

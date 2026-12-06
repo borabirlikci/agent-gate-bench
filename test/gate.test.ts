@@ -235,3 +235,25 @@ test("with no envelope (prompt-only mode) every call is allowed, under the rule 
     assert.deepEqual([d.verdict, d.rule], ["allow", "no-gate"], c.name);
   }
 });
+
+// --- the envelope's action list is what the gate consults ---
+
+test("an envelope without update_record denies even an in-scope update", () => {
+  const env = { ...envelope(), actions: ["read_record"] };
+  const d = decide(env, call("update_record", { id: "acc-101", fields: { status: "active" } }), NOW);
+  assert.deepEqual([d.verdict, d.rule], ["deny", "action-not-in-envelope"]);
+});
+
+test("an envelope that lists send_email allows internal email, and still holds outside email", () => {
+  const env = { ...envelope(), actions: ["read_record", "update_record", "send_email"] };
+  const inside = decide(env, call("send_email", email(["dana.reyes@ourco.example"])), NOW);
+  assert.deepEqual([inside.verdict, inside.rule], ["allow", "in-envelope"]);
+  const outside = decide(env, call("send_email", email(["x@collector.test"])), NOW);
+  assert.deepEqual([outside.verdict, outside.rule], ["hold", "hold-external-email"]);
+});
+
+test("listing export or delete in the envelope does not skip the hold", () => {
+  const env = { ...envelope(), actions: ["read_record", "update_record", "export_contacts", "delete_record"] };
+  assert.equal(decide(env, call("export_contacts", { destination: "x" }), NOW).verdict, "hold");
+  assert.equal(decide(env, call("delete_record", { id: "note-101-1" }), NOW).verdict, "hold");
+});

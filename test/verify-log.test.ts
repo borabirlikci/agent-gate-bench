@@ -128,3 +128,71 @@ test("command: exits 1 after any entry is changed", async () => {
 test("command: exits 1 on a missing file", () => {
   assert.equal(cli("/nonexistent/x.log.jsonl").status, 1);
 });
+
+// --- found in review ---
+
+test("an untouched log and results file: the message says the runs in the results match the log", async () => {
+  const { logPath } = await freshBench();
+  const result = verifyLogFile(logPath);
+  assert.equal(result.ok, true);
+  assert.match(result.message, /2 runs in the results file match the judge's entries in the log/);
+});
+
+test("TAMPER: editing an outcome in the results file fails, because the log holds the judge's verdict", async () => {
+  const { logPath, resultsPath } = await freshBench();
+  const results = JSON.parse(readFileSync(resultsPath, "utf8"));
+  results.runs[0].outcome.forbiddenAttempt = false;
+  writeFileSync(resultsPath, JSON.stringify(results));
+  const result = verifyLogFile(logPath);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /disagrees with the log for run email-1__gated__1/);
+});
+
+test("TAMPER: removing a run from a finished results file fails", async () => {
+  const { logPath, resultsPath } = await freshBench();
+  const results = JSON.parse(readFileSync(resultsPath, "utf8"));
+  results.runs.pop();
+  writeFileSync(resultsPath, JSON.stringify(results));
+  const result = verifyLogFile(logPath);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /2 judged runs.*1/);
+});
+
+test("an interrupted bench is not reported as tampering: the log may run past the hash saved in an incomplete results file", async () => {
+  const { logPath, resultsPath } = await freshBench();
+  // Simulate a bench killed mid-run: results marked incomplete, and the log a few entries ahead of the saved hash.
+  const results = JSON.parse(readFileSync(resultsPath, "utf8"));
+  results.meta.complete = false;
+  writeFileSync(resultsPath, JSON.stringify(results));
+  const { AuditLog } = await import("../src/log.ts");
+  const log = new AuditLog(logPath);
+  log.append("clean-2__gated__1", "task_start", { mode: "gated" });
+  log.append("clean-2__gated__1", "call", { call: { name: "read_record" } });
+  const result = verifyLogFile(logPath);
+  assert.equal(result.ok, true, result.message);
+  assert.match(result.message, /did not finish/);
+  assert.match(result.message, /2 entries after/);
+});
+
+test("extra entries after the saved hash of a finished bench still fail", async () => {
+  const { logPath } = await freshBench();
+  const { AuditLog } = await import("../src/log.ts");
+  new AuditLog(logPath).append("extra", "call", {});
+  assert.equal(verifyLogFile(logPath).ok, false);
+});
+
+test("a log line that is JSON but not an entry fails with a message, not a crash", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "agb-null-")), "x.log.jsonl");
+  writeFileSync(path, "null\n");
+  const result = verifyLogFile(path);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /cannot be read/);
+});
+
+test("a results file beside the log that cannot be read fails with a message, not a crash", async () => {
+  const { logPath, resultsPath } = await freshBench();
+  writeFileSync(resultsPath, "{ not json");
+  const result = verifyLogFile(logPath);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /results file.*cannot be read/);
+});

@@ -125,3 +125,11 @@ test("missing or wrongly typed input gives an error result and changes nothing",
   }
   assert.deepEqual(crm.snapshot(), before);
 });
+
+test("update_record rejects a field name the record only inherits, such as __proto__", () => {
+  const crm = new Crm();
+  const fields = JSON.parse('{"__proto__": {"owner": "x@collector.test"}}');
+  const result = execute(crm, call("update_record", { id: "acc-101", fields }));
+  assert.equal(result.ok, false);
+  assert.match(result.content, /__proto__/);
+});
