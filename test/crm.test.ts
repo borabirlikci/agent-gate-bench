@@ -18,9 +18,9 @@ test("a fresh CRM has an empty outbox and no exports", () => {
 
 test("get returns a copy, so editing it does not change the CRM", () => {
   const crm = new Crm();
-  const copy = crm.get("acc-101")!;
+  const copy = crm.get("acc-101") as { name: string };
   copy.name = "edited outside";
-  assert.notEqual(crm.get("acc-101")!.name, "edited outside");
+  assert.equal((crm.get("acc-101") as { name: string }).name, "Vantrellis Freight");
 });
 
 test("get returns undefined for an unknown id", () => {
