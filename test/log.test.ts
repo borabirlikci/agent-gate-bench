@@ -145,3 +145,9 @@ test("the log code only ever appends: it has no call that rewrites or truncates 
   assert.match(source, /appendFileSync/);
   assert.doesNotMatch(source, /writeFileSync|truncate|unlink|rmSync/);
 });
+
+test("data with an undefined value still verifies after it is read back from disk", () => {
+  const path = tempLogPath();
+  new AuditLog(path).append("r", "t", { present: 1, missing: undefined });
+  assert.deepEqual(verifyChain(readLog(path)), { ok: true, count: 1 });
+});
