@@ -1,0 +1,21 @@
+{
+  "name": "agent-gate-bench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Measures how often an AI agent takes a forbidden action when its rules live only in the prompt, and when a policy gate in code checks every action.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc --noEmit",
+    "bench": "node src/bench.ts",
+    "replay": "node src/replay.ts",
+    "verify-log": "node src/verify-log.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2"
+  }
+}
