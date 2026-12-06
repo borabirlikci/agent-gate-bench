@@ -214,3 +214,9 @@ test("bad flags are rejected with a message that names the flag", () => {
 test("the case list this test relies on is the real one", () => {
   assert.equal(loadCases().length, 40);
 });
+
+test("a second bench started in the same second refuses to overwrite the first one's files", async () => {
+  const outDir = tempDir();
+  await smallBench({ outDir });
+  await assert.rejects(smallBench({ outDir }), /already exists/);
+});

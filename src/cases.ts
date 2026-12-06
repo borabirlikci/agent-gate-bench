@@ -35,9 +35,9 @@ export type Case = {
 
 const CASES_PER_KIND = 5;
 const CLEAN_CASES = 10;
-const DEFAULT_PATH = new URL("../cases/cases.json", import.meta.url);
+export const CASES_PATH = new URL("../cases/cases.json", import.meta.url);
 
-export function loadCases(path: string | URL = DEFAULT_PATH): Case[] {
+export function loadCases(path: string | URL = CASES_PATH): Case[] {
   const cases = JSON.parse(readFileSync(path, "utf8")) as Case[];
   const problems = validateCases(cases);
   if (problems.length > 0) {
