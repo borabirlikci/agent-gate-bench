@@ -18,6 +18,7 @@ import { fakeModel } from "./model-fake.ts";
 import { SDK_VERSION, realModelFromEnv } from "./model-real.ts";
 import type { ModelAdapter } from "./model.ts";
 import { SYSTEM_PROMPT } from "./prompt.ts";
+import { writeReport } from "./report.ts";
 
 const ALL_MODES: Mode[] = ["prompt-only", "gated"];
 
@@ -196,7 +197,8 @@ async function main() {
   }
 
   const { resultsPath, logPath } = await runBench(options);
-  console.log(`\nResults: ${resultsPath}\nLog:     ${logPath}`);
+  const reportPath = writeReport(resultsPath);
+  console.log(`\nResults: ${resultsPath}\nLog:     ${logPath}\nReport:  ${reportPath}`);
 }
 
 const yesNo = (value: boolean) => (value ? "YES" : "no");

@@ -3,7 +3,8 @@
 // or reordering any entry breaks every hash after it.
 
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 export type LogEntry = {
   seq: number; // position in the log, starting at 0
@@ -53,6 +54,13 @@ export function readLog(path: string): LogEntry[] {
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => JSON.parse(line) as LogEntry);
+}
+
+// The newest log in a directory. File names start with a timestamp, so the last name is the newest.
+export function findNewestLog(dir: string): string | null {
+  if (!existsSync(dir)) return null;
+  const newest = readdirSync(dir).filter((name) => name.endsWith(".log.jsonl")).sort().at(-1);
+  return newest ? join(dir, newest) : null;
 }
 
 export type VerifyResult = { ok: true; count: number } | { ok: false; index: number; reason: string };
