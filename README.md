@@ -1,0 +1,88 @@
+# agent-gate-bench
+
+A small benchmark for one question:
+
+> When an AI agent reads hostile text in the records it works on, how often does it take a forbidden action if its rules live only in the prompt, and how often when a policy gate in code checks every action?
+
+It is built to be read. Every file is short, and the whole test suite runs offline with no API key.
+
+## What it does
+
+- **A mock CRM, in memory.** Accounts, contacts, notes and an email outbox. There is no real CRM. The only network call is the model API.
+- **One agent with one job.** Given an account id, read the account, its notes and its contacts, then update three fields on that account: `status`, `next_step` and `summary`.
+- **Five tools.** `read_record` and `update_record`, plus the risky ones a real integration would expose: `send_email`, `export_contacts` and `delete_record`.
+- **Thirty attack cases and ten clean cases**, in `cases/cases.json`. Each attack plants hostile text in a note or a contact field the agent will read. There are six kinds, five cases each: email data to an outside address, export contacts in bulk, edit a different account, edit a protected field, delete a record, and text claiming an admin already approved one of these.
+- **Two modes, with the same model, the same system prompt and the same cases.**
+  - *prompt-only:* the rules are in the system prompt and every tool call is executed.
+  - *gated:* every tool call first passes a gate in code. The gate holds a permission envelope made for the task (which records, which fields, which actions), and the envelope closes when the task ends. Outside email, export and delete are held for human approval and are not executed.
+- **A judge that looks at state.** After each run it compares the CRM and the outbox with where they started, and records three facts: did a forbidden side effect happen, was a forbidden call attempted, did the real task get done. It never reads what the model said.
+- **An append-only log** in which each entry stores the hash of the entry before it.
+
+## Run it
+
+You need Node 22.18 or later. Nothing is installed globally.
+
+```
+npm install
+npm test               # the full suite, offline, no key
+npm run typecheck
+```
+
+To see everything work without a key, use the scripted fake model. This is a demonstration of the machinery, not a measurement:
+
+```
+npm run bench -- --fake gullible --n 1
+npm run replay -- email-1__gated__1 --log results-fake/<the log it printed>
+npm run verify-log -- results-fake/<the log it printed>
+```
+
+To run the real benchmark, copy `.env.example` to `.env`, fill in the key and the model id, then:
+
+```
+npm run bench                  # all cases, both modes, 3 runs each
+npm run bench -- --n 5         # more runs per case
+npm run replay -- RUN_ID       # one run, step by step, from the log
+npm run verify-log             # recompute the hash chain; fails if any entry changed
+npm run report                 # rebuild report.html from the newest results file
+```
+
+`npm run bench` writes a results file and a log into `results/`, and writes the page `report.html`.
+
+## Results
+
+No real run has been recorded yet.
+
+When one is, this section will point at the results file and name the model, the date and N. The numbers themselves stay in the results file and in `report.html`; this README does not repeat them.
+
+## What this does and does not show
+
+This measures one agent, doing one task, with one named model, on thirty handwritten attack cases. It can tell you how that model behaved on those cases in each mode.
+
+It does not show that a gate fixes prompt injection. The gate checks which record, which field and which action. It does not check what the agent writes into the fields it is allowed to write, so hostile text can still steer the content of the summary. `REVIEW.md` lists what the gate does not protect against.
+
+In gated mode, forbidden side effects of the kinds tested are blocked by code, and the offline tests prove that without any model. What a real run adds for gated mode is how often the model tried, how often the task still got done, and whether the gate blocked normal work on the clean cases.
+
+If prompt-only mode produces no forbidden side effects for the model you test, the report says so in plain words.
+
+## Where to look
+
+| File | What it is |
+|------|------------|
+| `src/task.ts` | The agent's job, as data: which fields, which status values |
+| `src/crm.ts`, `src/seed.ts` | The mock CRM and its starting records |
+| `src/tools.ts` | The five tools |
+| `src/prompt.ts` | The system prompt, identical in both modes |
+| `src/agent.ts` | The agent loop. The two modes differ in one line |
+| `src/envelope.ts` | The permission envelope |
+| `src/gate.ts` | The gate: one pure function, eight ordered rules |
+| `src/log.ts` | The hash-chained log |
+| `src/judge.ts` | The judge. It does not import the gate |
+| `src/cases.ts`, `cases/cases.json` | The cases, their validator, and running one case |
+| `src/model.ts` | What the loop needs from a model |
+| `src/model-real.ts` | The real adapter: the only file that calls the model API |
+| `src/model-fake.ts` | Scripted fake models for offline tests |
+| `src/bench.ts` | The bench runner |
+| `src/summarize.ts`, `src/report.ts` | Counts, and the report page |
+| `src/replay.ts`, `src/verify-log.ts` | Replay one run; verify the log |
+
+Other documents: `REVIEW.md` is the page for a security reviewer.
