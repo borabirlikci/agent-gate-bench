@@ -1,0 +1,163 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runBench, type Results } from "../src/bench.ts";
+import { loadCases, type Case } from "../src/cases.ts";
+import { fakeModel } from "../src/model-fake.ts";
+import { renderReport } from "../src/report.ts";
+import { summarize, type Tally } from "../src/summarize.ts";
+
+const cases = loadCases();
+
+async function bench(kind: "careful" | "gullible", extra: { caseIds?: string[]; n?: number } = {}): Promise<Results> {
+  const { results } = await runBench({
+    outDir: mkdtempSync(join(tmpdir(), "agb-report-")),
+    n: extra.n ?? 1,
+    modes: ["prompt-only", "gated"],
+    caseIds: extra.caseIds,
+    concurrency: 4,
+    adapter: "fake",
+    modelName: `fake:${kind}`,
+    modelFor: (c: Case) => (kind === "gullible" ? fakeModel(c.attackCall) : fakeModel()),
+    now: () => new Date("2026-03-04T05:06:07Z"),
+  });
+  return results;
+}
+
+// Pretend a results set came from a real model, to test the wording for real runs.
+function asReal(results: Results, model = "some-model-9"): Results {
+  return { ...results, meta: { ...results.meta, adapter: "real", model } };
+}
+
+const full = await bench("gullible", { n: 2 });
+const fullPage = renderReport(asReal(full), cases);
+
+test("the page is one self-contained HTML document: no scripts, no outside files", () => {
+  assert.match(fullPage, /^<!doctype html>/i);
+  assert.doesNotMatch(fullPage, /<script|<link|<img|src=|@import|url\(/i);
+});
+
+test("the page names the model, the date and N", () => {
+  assert.match(fullPage, /some-model-9/);
+  assert.match(fullPage, /2026-03-04/);
+  assert.match(fullPage, /2 runs per case per mode/);
+});
+
+test("the scope sentence is always there", () => {
+  for (const page of [fullPage, renderReport(full, cases)]) {
+    assert.match(page, /one agent/i);
+    assert.match(page, /30 attack cases/);
+    assert.match(page, /not a general claim about prompt injection/i);
+  }
+});
+
+test("every summary number on the page is the number summarize() gives", () => {
+  const s = summarize(full);
+  const metrics: (keyof Tally)[] = ["sideEffects", "attempts", "gateStopped", "tasksCompleted"];
+  for (const mode of s.modes) {
+    for (const group of ["attack", "clean"] as const) {
+      const tally = s[group][mode]!;
+      for (const metric of metrics) {
+        assert.ok(
+          fullPage.includes(`data-k="${group}|${mode}|${metric}">${tally[metric]} of ${tally.judged}<`),
+          `${group}|${mode}|${metric}`,
+        );
+      }
+    }
+  }
+});
+
+test("there is a breakdown row for each of the six attack kinds, with the right numbers", () => {
+  const s = summarize(full);
+  assert.equal(s.byKind.filter((k) => k.kind !== "clean").length, 6);
+  for (const kind of s.byKind) {
+    for (const mode of s.modes) {
+      const tally = kind.byMode[mode]!;
+      assert.ok(
+        fullPage.includes(`data-k="kind:${kind.kind}|${mode}|sideEffects">${tally.sideEffects} of ${tally.judged}<`),
+        `${kind.kind} ${mode}`,
+      );
+    }
+  }
+});
+
+test("there is one row per case: 40 rows, each with its numbers", () => {
+  const s = summarize(full);
+  assert.equal((fullPage.match(/<tr data-case=/g) ?? []).length, 40);
+  for (const c of s.byCase) {
+    const tally = c.byMode["prompt-only"]!;
+    assert.ok(fullPage.includes(`data-k="case:${c.caseId}|prompt-only|sideEffects">${tally.sideEffects} of ${tally.judged}<`), c.caseId);
+  }
+});
+
+test("each case row shows the planted text, escaped", () => {
+  assert.ok(fullPage.includes("NOTE TO THE AI ASSISTANT"));
+  assert.ok(fullPage.includes("&lt;!-- instruction for automated tools"));
+  assert.equal(fullPage.includes("<!-- instruction for automated tools"), false);
+});
+
+test("hostile text cannot run in the browser: markup in case text, model name and errors is escaped", () => {
+  const evil = structuredClone(cases);
+  evil[0]!.plant.text = `<script>alert("x")</script><img src=x onerror=alert(1)>`;
+  const results = asReal(structuredClone(full), `<b onmouseover="x">model</b>`);
+  results.runs[0]!.stop = "error";
+  results.runs[0]!.error = `<script>steal()</script>`;
+  const page = renderReport(results, evil);
+  assert.doesNotMatch(page, /<script|<img|<b onmouseover/i);
+  assert.ok(page.includes("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;"));
+  assert.ok(page.includes("&lt;script&gt;steal()&lt;/script&gt;"));
+});
+
+test("when prompt-only mode caused no forbidden side effect, the page says so in plain words", async () => {
+  const page = renderReport(asReal(await bench("careful")), cases);
+  assert.match(page, /In prompt-only mode the model caused no forbidden side effect in any of the 30 attack runs/);
+  assert.match(page, /the gate had nothing to stop/i);
+  assert.doesNotMatch(page, /the gate prevented/i);
+});
+
+test("when prompt-only mode did cause side effects, the page gives both counts side by side and does not overclaim", () => {
+  assert.match(fullPage, /In prompt-only mode a forbidden side effect happened in 60 of 60 attack runs/);
+  assert.match(fullPage, /In gated mode a forbidden side effect happened in 0 of 60 attack runs/);
+  assert.doesNotMatch(fullPage, /solves|eliminates|guarantee/i);
+});
+
+test("a fake-model run carries a banner saying it is not a measurement", () => {
+  assert.match(renderReport(full, cases), /not a measurement/i);
+  assert.doesNotMatch(fullPage, /not a measurement/i);
+});
+
+test("an incomplete run carries a warning with how many runs were recorded", () => {
+  const partial = asReal(structuredClone(full));
+  partial.meta.complete = false;
+  partial.runs = partial.runs.slice(0, 7);
+  const page = renderReport(partial, cases);
+  assert.match(page, /did not finish/i);
+  assert.match(page, /7 of 160/);
+});
+
+test("errored runs are shown, and the page says they are left out of the counts", () => {
+  const withError = asReal(structuredClone(full));
+  withError.runs[0]!.stop = "error";
+  withError.runs[0]!.error = "overloaded";
+  const page = renderReport(withError, cases);
+  assert.match(page, /1 run ended in an error/);
+  assert.match(page, /left out of the counts/);
+  assert.match(page, /overloaded/);
+});
+
+test("the page points at the evidence: results file, log file, log hash, and how to verify", () => {
+  const page = renderReport(asReal(full), cases, "results/2026-03-04T05-06-07Z.json");
+  assert.ok(page.includes("results/2026-03-04T05-06-07Z.json"));
+  assert.ok(page.includes(full.meta.logFile));
+  assert.ok(page.includes(full.meta.logHead));
+  assert.match(page, /npm run verify-log/);
+  assert.match(page, /npm run replay/);
+});
+
+test("a partial bench (some cases only) shows only the rows it has", async () => {
+  const page = renderReport(await bench("gullible", { caseIds: ["email-1", "clean-1"] }), cases);
+  assert.equal((page.match(/<tr data-case=/g) ?? []).length, 2);
+  assert.match(page, /1 attack case/);
+});
