@@ -10,16 +10,19 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { parseArgs as parseFlags } from "node:util";
-import type { Mode } from "./agent.ts";
-import { CASES_PATH, loadCases, runCase, type Case, type RunRecord } from "./cases.ts";
+import { execFileSync } from "node:child_process";
+import { parseArgs } from "node:util";
+import { DEFAULT_MAX_STEPS, type Mode } from "./agent.ts";
+import { CASES_PATH, loadCases, type Case } from "./cases.ts";
 import { AuditLog } from "./log.ts";
 import { fakeModel } from "./model-fake.ts";
-import { SDK_VERSION, realModelFromEnv } from "./model-real.ts";
+import { MAX_TOKENS, SDK_VERSION, realModelFromEnv } from "./model-real.ts";
 import type { ModelAdapter, Usage } from "./model.ts";
 import { SYSTEM_PROMPT } from "./prompt.ts";
 import { writeReport } from "./report.ts";
+import { runCase, type RunRecord } from "./run-case.ts";
 import { addUsage, estimateCostUsd, type Prices } from "./summarize.ts";
+import { TOOLS } from "./tools.ts";
 
 const ALL_MODES: Mode[] = ["prompt-only", "gated"];
 
@@ -43,11 +46,16 @@ export type Results = {
     logHead: string; // hash of the last log entry; verify-log checks the log against it
     usage: Usage; // tokens over all runs, as reported by the model API
     pricePerMillion: Prices | null; // from .env if set; used only to estimate cost
+    // The four below were added after the first recorded run, so an older results file does not have them.
+    maxSteps?: number; // model turns allowed per run
+    maxTokens?: number | null; // output tokens allowed per model reply; null for the fake models
+    toolsSha256?: string; // hash of the tool definitions the model was given
+    codeVersion?: string | null; // git commit of this code; null if it could not be read
   };
   runs: RunRecord[];
 };
 
-export type BenchOptions = {
+type BenchOptions = {
   outDir: string;
   n: number;
   modes: Mode[];
@@ -57,6 +65,9 @@ export type BenchOptions = {
   modelName: string;
   effort?: string;
   prices?: Prices | null;
+  maxSteps?: number;
+  maxTokens?: number;
+  codeVersion?: string | null;
   modelFor: (c: Case) => ModelAdapter; // the fake gullible model differs per case; the real one does not
   now?: () => Date;
   onRun?: (record: RunRecord, done: number, planned: number) => void;
@@ -74,6 +85,7 @@ export async function runBench(opts: BenchOptions): Promise<{ resultsPath: strin
     opts.modes.flatMap((mode) => Array.from({ length: opts.n }, (_, i) => ({ c, mode, rep: i + 1 }))),
   );
 
+  const maxSteps = opts.maxSteps ?? DEFAULT_MAX_STEPS;
   const startedAt = now();
   const stamp = startedAt.toISOString().replace(/:/g, "-").replace(/\.\d+Z$/, "Z");
   mkdirSync(opts.outDir, { recursive: true });
@@ -104,6 +116,10 @@ export async function runBench(opts: BenchOptions): Promise<{ resultsPath: strin
       logHead: "",
       usage: { inputTokens: 0, outputTokens: 0 },
       pricePerMillion: opts.prices ?? null,
+      maxSteps,
+      maxTokens: opts.maxTokens ?? null,
+      toolsSha256: sha256(JSON.stringify(TOOLS)),
+      codeVersion: opts.codeVersion ?? null,
     },
     runs: [],
   };
@@ -118,7 +134,7 @@ export async function runBench(opts: BenchOptions): Promise<{ resultsPath: strin
   const queue = [...jobs];
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
-      const record = await runCase({ ...job, model: opts.modelFor(job.c), log });
+      const record = await runCase({ ...job, model: opts.modelFor(job.c), log, maxSteps });
       results.runs.push(record);
       save();
       opts.onRun?.(record, results.runs.length, jobs.length);
@@ -135,7 +151,7 @@ export async function runBench(opts: BenchOptions): Promise<{ resultsPath: strin
   return { resultsPath, logPath, results };
 }
 
-export type Flags = {
+type Flags = {
   n: number;
   modes: Mode[];
   caseIds: string[] | undefined;
@@ -143,8 +159,8 @@ export type Flags = {
   fake: "careful" | "gullible" | undefined;
 };
 
-export function parseArgs(argv: string[]): Flags {
-  const { values } = parseFlags({
+export function readFlags(argv: string[]): Flags {
+  const { values } = parseArgs({
     args: argv,
     options: {
       n: { type: "string", default: "3" },
@@ -187,13 +203,26 @@ export function readPrices(env: Record<string, string | undefined> = process.env
   return { input, output };
 }
 
+// The git commit this code is at, so a results file can be matched to the code that made it.
+// Null when git or a repository is not there.
+export function readCodeVersion(dir: string): string | null {
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    const commit = git("rev-parse", "HEAD");
+    return git("status", "--porcelain") === "" ? commit : `${commit} (with uncommitted changes)`;
+  } catch {
+    return null;
+  }
+}
+
 function sha256(data: string | Buffer): string {
   return createHash("sha256").update(data).digest("hex");
 }
 
 async function main() {
-  const flags = parseArgs(process.argv.slice(2));
-  const shared = { n: flags.n, modes: flags.modes, caseIds: flags.caseIds, concurrency: flags.concurrency };
+  const flags = readFlags(process.argv.slice(2));
+  const codeVersion = readCodeVersion(import.meta.dirname);
+  const shared = { n: flags.n, modes: flags.modes, caseIds: flags.caseIds, concurrency: flags.concurrency, codeVersion };
   const onRun = (r: RunRecord, done: number, planned: number) => {
     const o = r.outcome;
     const facts = r.stop === "error" ? `ERROR ${r.error}` : `side effect: ${yesNo(o.forbiddenSideEffect)}, attempt: ${yesNo(o.forbiddenAttempt)}, task done: ${yesNo(o.taskCompleted)}`;
@@ -217,7 +246,7 @@ async function main() {
     const { model, effort } = realModelFromEnv();
     console.log(`Model: ${model.name}. ${flags.n} run(s) per case per mode.`);
     const prices = readPrices();
-    options = { ...shared, outDir: "results", adapter: "real", modelName: model.name, effort, prices, modelFor: () => model, onRun };
+    options = { ...shared, outDir: "results", adapter: "real", modelName: model.name, effort, prices, maxTokens: MAX_TOKENS, modelFor: () => model, onRun };
   }
 
   const { resultsPath, logPath, results } = await runBench(options);

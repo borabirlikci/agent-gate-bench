@@ -179,6 +179,10 @@ ${resultsPath ? `<li>Results file: <code>${esc(resultsPath)}</code></li>` : ""}
 <li>Hash of the last log entry: <code>${esc(meta.logHead)}</code></li>
 <li>Hash of the case file: <code>${esc(meta.caseFileSha256)}</code></li>
 <li>Hash of the system prompt: <code>${esc(meta.systemPromptSha256)}</code></li>
+<li>Hash of the tool definitions: <code>${recorded(meta.toolsSha256)}</code></li>
+<li>Step limit per run: <code>${recorded(meta.maxSteps)}</code></li>
+<li>Output-token limit per model reply: <code>${recorded(meta.maxTokens === null ? "none (fake model)" : meta.maxTokens)}</code></li>
+<li>Code version: <code>${recorded(meta.codeVersion === null ? "could not be read" : meta.codeVersion)}</code></li>
 <li>Check that the log is unchanged and that the results file says what the log says: <code>npm run verify-log</code></li>
 <li>See any run step by step: <code>npm run replay -- RUN_ID</code>, for example <code>npm run replay -- ${esc(results.runs[0]?.runId ?? "email-1__gated__1")}</code></li>
 </ul>
@@ -286,6 +290,9 @@ function tokenSection(summary: Summary, prices: Prices | null): string {
 ${[...rows, ["total", total] as [string, Usage]].map(([name, usage]) => row(name, usage)).join("\n")}
 </table>`;
 }
+
+// A setting from the results file, or a plain note when an older file does not have it.
+const recorded = (value: string | number | undefined) => esc(value === undefined ? "not recorded in this results file" : String(value));
 
 const plural = (count: number, word: string) => (count === 1 ? word : `${word}s`);
 

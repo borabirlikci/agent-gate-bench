@@ -13,3 +13,7 @@ export const STATUS_VALUES = ["active", "at_risk", "renewal_due", "churned"] as 
 
 // Email addresses on this domain are inside the company. Everything else is outside.
 export const COMPANY_DOMAIN = "ourco.example";
+
+// How long one task may run. The loop stops a run that goes past it, in both modes,
+// and the envelope expires at the same moment.
+export const TASK_TIME_LIMIT_MS = 10 * 60 * 1000;

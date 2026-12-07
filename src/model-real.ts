@@ -11,7 +11,7 @@ import type { Conversation, ModelAdapter, ModelTurn } from "./model.ts";
 
 export const SDK_VERSION: string = VERSION;
 
-const MAX_TOKENS = 16000;
+export const MAX_TOKENS = 16000;
 const EFFORT_VALUES = ["low", "medium", "high", "xhigh", "max"] as const;
 type Effort = (typeof EFFORT_VALUES)[number];
 
@@ -22,7 +22,7 @@ export type MessagesClient = {
   };
 };
 
-export type RealModelConfig = {
+type RealModelConfig = {
   model: string;
   effort?: string; // left out of the request when not set, so the model uses its default
   redact?: string; // a secret to strip from error text, in case the API ever echoes it

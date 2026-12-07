@@ -47,6 +47,11 @@ export function formatReplay(entries: LogEntry[], runId: string): string | null 
         );
         break;
 
+      case "call_not_run":
+        callNumber += 1;
+        lines.push("", `Call ${callNumber}: ${data.call.name} ${JSON.stringify(data.call.input)}`, `  NOT RUN: ${data.why}`);
+        break;
+
       case "result":
         lines.push(`  result: ${indent(data.content)}`);
         break;

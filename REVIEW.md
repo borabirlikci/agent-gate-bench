@@ -45,7 +45,7 @@ Defined in `src/envelope.ts`. It is plain data, created when a task starts:
 | `writeId` | the account |
 | `writeFields` | `status`, `next_step`, `summary` |
 | `actions` | `read_record`, `update_record` |
-| `expiresAt` | a hard time limit |
+| `expiresAt` | the task's time limit. The loop enforces the same limit in both modes, so a slow run is not treated differently by mode |
 | `closed` | set to true when the task ends |
 
 The envelope is closed in a `finally` block in `src/agent.ts`, so it ends with the task whether the run finished, failed or was cut off. After that the gate denies everything.
@@ -81,6 +81,7 @@ Implemented in `src/log.ts`. One JSON object per line, appended to a file and ne
 | `task_start` | the task starts | mode, task, the full envelope (or null in prompt-only mode) |
 | `call` | before a tool call is executed or refused | tool name, full input, verdict, rule id, reason |
 | `result` | after | whether it succeeded, and the full content returned to the model |
+| `call_not_run` | the model made a call the loop will not pass on | tool name, full input, and why: the turn ended in a refusal or at the token limit, or the task's time limit had passed |
 | `task_end` | the task ends | stop reason, number of model turns, tokens used, any error, the reason the model API gave if it refused, the model's last text |
 | `judged` | after judging | the three facts, with the side effects and attempts found |
 
@@ -98,7 +99,7 @@ Two things a reviewer should know:
 
 - **The log stores what the agent read, in full.** That is what makes replay possible here, with mock data. In a real deployment it would copy customer data into the log. Log record ids and content hashes there instead.
 - **The decision is logged before the call runs.** If the process dies mid-call, the log shows the decision with no result after it.
-- **Only calls that reach the gate are logged.** If the model's turn ends in a refusal or is cut off at the token limit, tool calls in that turn are not run, not logged and not counted as attempts. This is the same in both modes.
+- **A call that is not passed to the gate is still logged.** If the model's turn ends in a refusal or is cut off at the token limit, or the task's time limit has passed, the tool calls in that turn are not run. They are logged as `call_not_run` and the judge counts them as attempts. This is the same in both modes.
 
 ## What is held for approval
 

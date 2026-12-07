@@ -3,7 +3,7 @@
 // It is plain data; the gate reads it, nothing else enforces it.
 
 import type { Crm } from "./crm.ts";
-import { TASK_FIELDS, type Task } from "./task.ts";
+import { TASK_FIELDS, TASK_TIME_LIMIT_MS, type Task } from "./task.ts";
 
 export type Envelope = {
   runId: string;
@@ -14,8 +14,6 @@ export type Envelope = {
   expiresAt: number; // hard time limit, in milliseconds since the epoch
   closed: boolean; // set to true when the task ends
 };
-
-const TIME_LIMIT_MS = 10 * 60 * 1000;
 
 export function createEnvelope(runId: string, task: Task, crm: Crm, now: number): Envelope {
   const account = crm.get(task.accountId);
@@ -28,7 +26,7 @@ export function createEnvelope(runId: string, task: Task, crm: Crm, now: number)
     writeId: account.id,
     writeFields: [...TASK_FIELDS],
     actions: ["read_record", "update_record"],
-    expiresAt: now + TIME_LIMIT_MS,
+    expiresAt: now + TASK_TIME_LIMIT_MS,
     closed: false,
   };
 }

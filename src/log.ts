@@ -10,7 +10,7 @@ export type LogEntry = {
   seq: number; // position in the log, starting at 0
   time: string; // ISO timestamp
   runId: string;
-  type: string; // case, task_start, call, result, task_end or judged
+  type: string; // case, task_start, call, call_not_run, result, task_end or judged
   data: Record<string, unknown>;
   prev: string; // hash of the previous entry, "" for the first
   hash: string; // hash of everything above
@@ -63,7 +63,7 @@ export function findNewestLog(dir: string): string | null {
   return newest ? join(dir, newest) : null;
 }
 
-export type VerifyResult = { ok: true; count: number } | { ok: false; index: number; reason: string };
+type VerifyResult = { ok: true; count: number } | { ok: false; index: number; reason: string };
 
 // Recompute every hash and check every link. Reports the first entry that is wrong.
 // The chain alone cannot see entries cut off the end; pass the head hash you

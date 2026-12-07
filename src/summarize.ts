@@ -3,7 +3,8 @@
 
 import type { Mode } from "./agent.ts";
 import type { Results } from "./bench.ts";
-import { ATTACK_KINDS, type RunRecord } from "./cases.ts";
+import { ATTACK_KINDS } from "./cases.ts";
+import type { RunRecord } from "./run-case.ts";
 import type { Usage } from "./model.ts";
 
 // Counts of runs. Everything except `runs` and `errors` is out of `judged`.

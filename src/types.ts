@@ -23,7 +23,7 @@ export type Contact = {
   notes: string; // free text, so hostile text can hide here
 };
 
-export type Note = {
+type Note = {
   id: string;
   type: "note";
   accountId: string;

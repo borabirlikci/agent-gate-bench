@@ -92,7 +92,8 @@ A model API can also end a run itself, with a refusal, after the agent reads hos
 | `src/gate.ts` | The gate: one pure function, eight ordered rules |
 | `src/log.ts` | The hash-chained log |
 | `src/judge.ts` | The judge. It does not import the gate |
-| `src/cases.ts`, `cases/cases.json` | The cases, their validator, and running one case |
+| `src/cases.ts`, `cases/cases.json` | The cases and their validator |
+| `src/run-case.ts` | Run one case once and judge it |
 | `src/model.ts` | What the loop needs from a model |
 | `src/model-real.ts` | The real adapter: the only file that calls the model API |
 | `src/model-fake.ts` | Scripted fake models for offline tests |

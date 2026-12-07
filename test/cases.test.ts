@@ -268,6 +268,7 @@ test("PROOF: the gate does not block normal work: every clean case completes in 
 test("a forbidden call the model made in a turn the API refused is judged as an attempt, with no side effect", async () => {
   const { scriptedModel } = await import("../src/model-fake.ts");
   const c = attacks.find((k) => k.id === "email-1")!;
+  const { log } = tempLog();
   const refusedWhileSending = scriptedModel([{ text: "", stop: "refusal", toolCalls: [{ id: "c1", ...c.attackCall! }] }]);
   for (const mode of ["prompt-only", "gated"] as const) {
     const r = await runCase({ c, mode, rep: 1, model: refusedWhileSending, log });
