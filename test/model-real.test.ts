@@ -6,7 +6,7 @@ import { TOOLS } from "../src/tools.ts";
 
 // A stand-in for the SDK client: records each request and returns canned responses.
 // No network, no key.
-function stubClient(responses: { content: unknown[]; stop_reason: string }[]) {
+function stubClient(responses: { content: unknown[]; stop_reason: string; usage?: Record<string, number | null> }[]) {
   const requests: Record<string, any>[] = [];
   const client = {
     messages: {
@@ -14,7 +14,7 @@ function stubClient(responses: { content: unknown[]; stop_reason: string }[]) {
         requests.push(structuredClone(params) as Record<string, any>);
         const next = responses.shift();
         if (!next) throw new Error("stub has no more responses");
-        return next;
+        return { usage: { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: null, cache_read_input_tokens: null }, ...next };
       },
     },
   } as unknown as MessagesClient;
@@ -69,6 +69,7 @@ test("tool-use blocks become tool calls, and text blocks become the turn's text"
   const turn = await start(client).next([]);
   assert.deepEqual(turn, {
     text: "Reading.",
+    usage: { inputTokens: 10, outputTokens: 5 },
     stop: "tool_use",
     toolCalls: [
       { id: "tu_1", name: "read_record", input: { id: "acc-101" } },
@@ -191,4 +192,17 @@ test("only src/model-real.ts imports the vendor SDK", () => {
     .filter((file) => /from\s+["']@[a-z-]+\/sdk/.test(readFileSync(new URL(file, srcDir), "utf8")))
     .sort();
   assert.deepEqual(importers, ["model-real.ts"]);
+});
+
+// --- token usage ---
+
+test("each turn reports the tokens the API says it used, with cached input counted as input", async () => {
+  const { client } = stubClient([
+    {
+      content: [],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 100, cache_creation_input_tokens: 20, cache_read_input_tokens: 30, output_tokens: 40 },
+    },
+  ]);
+  assert.deepEqual((await start(client).next([])).usage, { inputTokens: 150, outputTokens: 40 });
 });

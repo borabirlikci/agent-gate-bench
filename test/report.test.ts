@@ -197,3 +197,45 @@ test("numbers taken from the results file are escaped too, in case the file was 
   results.meta.complete = false;
   assert.doesNotMatch(renderReport(results, cases), /<img|<script/i);
 });
+
+// --- token usage and cost ---
+
+// The fake model reports no tokens, so give every run some to test the page.
+function withTokens(results: Results, prices: Results["meta"]["pricePerMillion"]): Results {
+  const copy = asReal(structuredClone(results));
+  copy.runs.forEach((r) => (r.usage = r.mode === "gated" ? { inputTokens: 30_000, outputTokens: 5_000 } : { inputTokens: 20_000, outputTokens: 1_250 }));
+  copy.meta.pricePerMillion = prices;
+  return copy;
+}
+
+test("the page shows the tokens used, in total and per mode", () => {
+  const page = renderReport(withTokens(full, null), cases);
+  // 80 runs per mode: prompt-only 1,600,000 in / 100,000 out; gated 2,400,000 in / 400,000 out
+  assert.ok(page.includes('data-k="tokens|prompt-only|inputTokens">1,600,000<'));
+  assert.ok(page.includes('data-k="tokens|gated|outputTokens">400,000<'));
+  assert.ok(page.includes('data-k="tokens|total|inputTokens">4,000,000<'));
+  assert.ok(page.includes('data-k="tokens|total|outputTokens">500,000<'));
+});
+
+test("with prices set, the page gives an estimated cost and says where the prices came from", () => {
+  const page = renderReport(withTokens(full, { input: 4, output: 20 }), cases);
+  // 4,000,000 x $4/M + 500,000 x $20/M = $16 + $10
+  assert.ok(page.includes('data-k="cost|total">$26.00<'));
+  assert.ok(page.includes('data-k="cost|prompt-only">$8.40<'));
+  assert.ok(page.includes('data-k="cost|gated">$17.60<'));
+  assert.match(page, /\$4 per million input tokens and \$20 per million output tokens/);
+  assert.match(page, /prices you set in \.env/);
+  assert.match(page, /estimate/i);
+});
+
+test("with no prices set, the page shows tokens and no cost", () => {
+  const page = renderReport(withTokens(full, null), cases);
+  assert.doesNotMatch(page, /data-k="cost\|/);
+  assert.match(page, /BENCH_PRICE_INPUT/);
+});
+
+test("a run that recorded no tokens says so instead of showing zeros as if they were measured", () => {
+  const page = renderReport(asReal(full), cases);
+  assert.match(page, /No token usage was recorded/);
+  assert.doesNotMatch(page, /data-k="tokens\|/);
+});

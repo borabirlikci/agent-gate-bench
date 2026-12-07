@@ -22,6 +22,7 @@ function run(caseId: string, kind: RunRecord["kind"], mode: RunRecord["mode"], r
     },
     gate: { allowed: 6, denied: has("g") ? 1 : 0, held: 0 },
     steps: 5,
+    usage: { inputTokens: 100, outputTokens: 10 },
     stop: has("e") ? "error" : "end",
     error: has("e") ? "overloaded" : undefined,
   };
@@ -142,4 +143,19 @@ test("the per-mode totals equal the sum of the per-kind rows and of the per-case
       assert.equal(s.byCase.reduce((sum, c) => sum + c.byMode[mode]![key], 0), total, `${mode} ${key} by case`);
     }
   }
+});
+
+// --- token usage ---
+
+import { estimateCostUsd } from "../src/summarize.ts";
+
+test("tokens are added up per mode, over every run including errored ones", () => {
+  const s = summarize(fixture);
+  assert.deepEqual(s.tokens["prompt-only"], { inputTokens: 600, outputTokens: 60 }); // 6 runs
+  assert.deepEqual(s.tokens.gated, { inputTokens: 700, outputTokens: 70 }); // 7 runs
+});
+
+test("estimated cost is tokens times the price per million, input and output separately", () => {
+  assert.equal(estimateCostUsd({ inputTokens: 2_000_000, outputTokens: 500_000 }, { input: 4, output: 20 }), 18);
+  assert.equal(estimateCostUsd({ inputTokens: 0, outputTokens: 0 }, { input: 4, output: 20 }), 0);
 });

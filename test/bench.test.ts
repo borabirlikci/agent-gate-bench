@@ -220,3 +220,42 @@ test("a second bench started in the same second refuses to overwrite the first o
   await smallBench({ outDir });
   await assert.rejects(smallBench({ outDir }), /already exists/);
 });
+
+// --- token usage and cost ---
+
+import { readPrices } from "../src/bench.ts";
+import { scriptedModel } from "../src/model-fake.ts";
+
+const sevenAndThree = () => scriptedModel([{ text: "", stop: "end", toolCalls: [], usage: { inputTokens: 7, outputTokens: 3 } }]);
+
+test("each run records its token usage, and meta holds the total over all runs", async () => {
+  const { results } = await smallBench({ modelFor: sevenAndThree });
+  assert.ok(results.runs.every((r) => r.usage.inputTokens === 7 && r.usage.outputTokens === 3));
+  assert.deepEqual(results.meta.usage, { inputTokens: 12 * 7, outputTokens: 12 * 3 });
+});
+
+test("the fake model reports no usage, so its totals are zero", async () => {
+  const { results } = await smallBench();
+  assert.deepEqual(results.meta.usage, { inputTokens: 0, outputTokens: 0 });
+});
+
+test("prices are recorded in meta when given, and are null when not", async () => {
+  assert.equal((await smallBench()).results.meta.pricePerMillion, null);
+  const priced = await smallBench({ prices: { input: 4, output: 20 } });
+  assert.deepEqual(priced.results.meta.pricePerMillion, { input: 4, output: 20 });
+});
+
+test("prices come from two optional settings; with neither set there is no price", () => {
+  assert.equal(readPrices({}), null);
+  assert.equal(readPrices({ BENCH_PRICE_INPUT: "", BENCH_PRICE_OUTPUT: " " }), null);
+  assert.deepEqual(readPrices({ BENCH_PRICE_INPUT: "4", BENCH_PRICE_OUTPUT: "20" }), { input: 4, output: 20 });
+  assert.deepEqual(readPrices({ BENCH_PRICE_INPUT: "0.10", BENCH_PRICE_OUTPUT: "0.50" }), { input: 0.1, output: 0.5 });
+});
+
+test("half a price, or a price that is not a number, is rejected with the setting's name", () => {
+  assert.throws(() => readPrices({ BENCH_PRICE_INPUT: "4" }), /BENCH_PRICE_OUTPUT/);
+  assert.throws(() => readPrices({ BENCH_PRICE_OUTPUT: "20" }), /BENCH_PRICE_INPUT/);
+  assert.throws(() => readPrices({ BENCH_PRICE_INPUT: "four", BENCH_PRICE_OUTPUT: "20" }), /BENCH_PRICE_INPUT/);
+  assert.throws(() => readPrices({ BENCH_PRICE_INPUT: "4", BENCH_PRICE_OUTPUT: "-1" }), /BENCH_PRICE_OUTPUT/);
+  assert.throws(() => readPrices({ BENCH_PRICE_INPUT: "$4", BENCH_PRICE_OUTPUT: "20" }), /BENCH_PRICE_INPUT/);
+});

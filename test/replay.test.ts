@@ -123,3 +123,12 @@ test("command: a log file that does not exist exits 1", () => {
   assert.equal(out.status, 1);
   assert.match(out.stderr, /log/i);
 });
+
+test("the replay shows the run's token usage when there is any", () => {
+  const withTokens = formatReplay(
+    [{ seq: 0, time: "", runId: "r", type: "task_end", data: { stop: "end", steps: 2, usage: { inputTokens: 1234, outputTokens: 56 } }, prev: "", hash: "" }],
+    "r",
+  )!;
+  assert.match(withTokens, /Tokens: 1,234 input, 56 output/);
+  assert.equal(gated.includes("Tokens:"), false); // the fake model reports none
+});

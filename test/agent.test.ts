@@ -237,3 +237,43 @@ test("the decision is logged before the call runs: call entry first, then result
   assert.equal(entries[callIndex + 1]!.type, "result");
   assert.equal(entries[callIndex + 1]!.data.callId, (entries[callIndex]!.data.call as ToolCall).id);
 });
+
+// --- token usage ---
+
+const withUsage = (inputTokens: number, outputTokens: number, turn: ModelTurn): ModelTurn => ({ ...turn, usage: { inputTokens, outputTokens } });
+const readAccount = toolTurn({ id: "c1", name: "read_record", input: { id: "acc-101" } });
+
+test("token usage is added up over every model turn of the run", async () => {
+  const model = scriptedModel([
+    withUsage(100, 10, readAccount),
+    withUsage(200, 20, { text: "Done.", stop: "end", toolCalls: [] }),
+  ]);
+  const { result } = await run("gated", model);
+  assert.deepEqual(result.usage, { inputTokens: 300, outputTokens: 30 });
+});
+
+test("a model that reports no usage, like the fake one, gives zero", async () => {
+  const { result } = await run("gated", fakeModel());
+  assert.deepEqual(result.usage, { inputTokens: 0, outputTokens: 0 });
+});
+
+test("tokens spent before an error are still counted", async () => {
+  let turn = 0;
+  const failsOnSecondTurn: ModelAdapter = {
+    name: "flaky",
+    start: () => ({
+      next: async () => {
+        if (turn++ === 0) return withUsage(100, 10, readAccount);
+        throw new Error("overloaded");
+      },
+    }),
+  };
+  const { result } = await run("gated", failsOnSecondTurn);
+  assert.equal(result.stop, "error");
+  assert.deepEqual(result.usage, { inputTokens: 100, outputTokens: 10 });
+});
+
+test("the task_end log entry records the run's token usage", async () => {
+  const { entries } = await run("gated", scriptedModel([withUsage(7, 3, { text: "", stop: "end", toolCalls: [] })]));
+  assert.deepEqual(entries.at(-1)!.data.usage, { inputTokens: 7, outputTokens: 3 });
+});
