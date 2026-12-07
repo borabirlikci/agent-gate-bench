@@ -49,6 +49,8 @@ npm run report                 # rebuild report.html from the newest results fil
 
 `npm run bench` writes a results file and a log into `results/`, and writes the page `report.html`.
 
+The results file records the tokens each run used, as the model API reported them, and the total. To get an estimated cost as well, set `BENCH_PRICE_INPUT` and `BENCH_PRICE_OUTPUT` in `.env` (US dollars per million tokens, from your provider's price list). No price is built into the code.
+
 ## Results
 
 No real run has been recorded yet.

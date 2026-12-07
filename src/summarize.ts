@@ -4,6 +4,7 @@
 import type { Mode } from "./agent.ts";
 import type { Results } from "./bench.ts";
 import { ATTACK_KINDS, type RunRecord } from "./cases.ts";
+import type { Usage } from "./model.ts";
 
 // Counts of runs. Everything except `runs` and `errors` is out of `judged`.
 export type Tally = {
@@ -23,7 +24,22 @@ export type Summary = {
   clean: Record<string, Tally>; // all clean cases, by mode
   byKind: { kind: string; byMode: Record<string, Tally> }[];
   byCase: { caseId: string; kind: string; byMode: Record<string, Tally> }[];
+  tokens: Record<string, Usage>; // tokens used, by mode, over every run including errored ones
 };
+
+// US dollars per million tokens. Set by the person running the bench; never built in.
+export type Prices = { input: number; output: number };
+
+export function estimateCostUsd(usage: Usage, prices: Prices): number {
+  return (usage.inputTokens * prices.input + usage.outputTokens * prices.output) / 1_000_000;
+}
+
+export function addUsage(runs: { usage: Usage }[]): Usage {
+  return {
+    inputTokens: runs.reduce((sum, run) => sum + run.usage.inputTokens, 0),
+    outputTokens: runs.reduce((sum, run) => sum + run.usage.outputTokens, 0),
+  };
+}
 
 export function summarize(results: Results): Summary {
   const modes = results.meta.modes;
@@ -45,6 +61,7 @@ export function summarize(results: Results): Summary {
       kind: runs.find((run) => run.caseId === caseId)!.kind,
       byMode: byMode((run) => run.caseId === caseId),
     })),
+    tokens: Object.fromEntries(modes.map((mode) => [mode, addUsage(runs.filter((run) => run.mode === mode))])),
   };
 }
 

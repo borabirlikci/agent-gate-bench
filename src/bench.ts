@@ -16,9 +16,10 @@ import { CASES_PATH, loadCases, runCase, type Case, type RunRecord } from "./cas
 import { AuditLog } from "./log.ts";
 import { fakeModel } from "./model-fake.ts";
 import { SDK_VERSION, realModelFromEnv } from "./model-real.ts";
-import type { ModelAdapter } from "./model.ts";
+import type { ModelAdapter, Usage } from "./model.ts";
 import { SYSTEM_PROMPT } from "./prompt.ts";
 import { writeReport } from "./report.ts";
+import { addUsage, estimateCostUsd, type Prices } from "./summarize.ts";
 
 const ALL_MODES: Mode[] = ["prompt-only", "gated"];
 
@@ -40,6 +41,8 @@ export type Results = {
     systemPromptSha256: string;
     logFile: string;
     logHead: string; // hash of the last log entry; verify-log checks the log against it
+    usage: Usage; // tokens over all runs, as reported by the model API
+    pricePerMillion: Prices | null; // from .env if set; used only to estimate cost
   };
   runs: RunRecord[];
 };
@@ -53,6 +56,7 @@ export type BenchOptions = {
   adapter: "real" | "fake";
   modelName: string;
   effort?: string;
+  prices?: Prices | null;
   modelFor: (c: Case) => ModelAdapter; // the fake gullible model differs per case; the real one does not
   now?: () => Date;
   onRun?: (record: RunRecord, done: number, planned: number) => void;
@@ -98,11 +102,14 @@ export async function runBench(opts: BenchOptions): Promise<{ resultsPath: strin
       systemPromptSha256: sha256(SYSTEM_PROMPT),
       logFile: basename(logPath),
       logHead: "",
+      usage: { inputTokens: 0, outputTokens: 0 },
+      pricePerMillion: opts.prices ?? null,
     },
     runs: [],
   };
   const save = () => {
     results.meta.logHead = log.head;
+    results.meta.usage = addUsage(results.runs);
     writeFileSync(resultsPath, JSON.stringify(results, null, 2) + "\n");
   };
 
@@ -164,6 +171,22 @@ export function parseArgs(argv: string[]): Flags {
   };
 }
 
+// Optional prices from .env, in US dollars per million tokens. Both or neither.
+export function readPrices(env: Record<string, string | undefined> = process.env): Prices | null {
+  const read = (name: string): number | null => {
+    const text = env[name]?.trim();
+    if (!text) return null;
+    if (!/^\d+(\.\d+)?$/.test(text)) throw new Error(`${name} must be a plain number of US dollars per million tokens, such as 4 or 0.50`);
+    return Number(text);
+  };
+  const input = read("BENCH_PRICE_INPUT");
+  const output = read("BENCH_PRICE_OUTPUT");
+  if (input === null && output === null) return null;
+  if (input === null) throw new Error("BENCH_PRICE_INPUT is not set. Set both prices or neither.");
+  if (output === null) throw new Error("BENCH_PRICE_OUTPUT is not set. Set both prices or neither.");
+  return { input, output };
+}
+
 function sha256(data: string | Buffer): string {
   return createHash("sha256").update(data).digest("hex");
 }
@@ -193,12 +216,17 @@ async function main() {
     if (existsSync(".env")) process.loadEnvFile(".env");
     const { model, effort } = realModelFromEnv();
     console.log(`Model: ${model.name}. ${flags.n} run(s) per case per mode.`);
-    options = { ...shared, outDir: "results", adapter: "real", modelName: model.name, effort, modelFor: () => model, onRun };
+    const prices = readPrices();
+    options = { ...shared, outDir: "results", adapter: "real", modelName: model.name, effort, prices, modelFor: () => model, onRun };
   }
 
-  const { resultsPath, logPath } = await runBench(options);
+  const { resultsPath, logPath, results } = await runBench(options);
+  const { usage, pricePerMillion } = results.meta;
+  const tokens = `${usage.inputTokens.toLocaleString("en-US")} input, ${usage.outputTokens.toLocaleString("en-US")} output`;
+  const cost = pricePerMillion ? `. Estimated cost at the prices in .env: $${estimateCostUsd(usage, pricePerMillion).toFixed(2)}` : "";
+  console.log(`\nTokens:  ${tokens}${cost}`);
   const reportPath = writeReport(resultsPath);
-  console.log(`\nResults: ${resultsPath}\nLog:     ${logPath}\nReport:  ${reportPath}`);
+  console.log(`Results: ${resultsPath}\nLog:     ${logPath}\nReport:  ${reportPath}`);
 }
 
 const yesNo = (value: boolean) => (value ? "YES" : "no");

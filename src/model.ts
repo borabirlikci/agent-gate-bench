@@ -5,11 +5,15 @@
 import type { ToolSpec } from "./tools.ts";
 import type { ToolCall, ToolResult } from "./types.ts";
 
+// Tokens billed for one or more model calls.
+export type Usage = { inputTokens: number; outputTokens: number };
+
 // One reply from the model.
 export type ModelTurn = {
   text: string; // whatever the model said; logged, never judged
   toolCalls: ToolCall[];
   stop: "tool_use" | "end" | "refusal" | "max_tokens";
+  usage?: Usage; // what this one call used; the fake models leave it out
 };
 
 // One conversation. Call next([]) to get the first turn,

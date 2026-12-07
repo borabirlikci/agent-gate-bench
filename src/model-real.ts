@@ -84,6 +84,15 @@ export function realModel(client: MessagesClient, config: RealModelConfig): Mode
               .filter((block): block is Anthropic.ToolUseBlock => block.type === "tool_use")
               .map((block) => ({ id: block.id, name: block.name, input: asObject(block.input) })),
             stop: mapStop(response.stop_reason),
+            // The API reports cached input separately. This adapter does not use caching,
+            // but the three are added up so the count is right either way.
+            usage: {
+              inputTokens:
+                response.usage.input_tokens +
+                (response.usage.cache_creation_input_tokens ?? 0) +
+                (response.usage.cache_read_input_tokens ?? 0),
+              outputTokens: response.usage.output_tokens,
+            },
           };
         },
       };

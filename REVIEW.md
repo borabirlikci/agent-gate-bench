@@ -81,7 +81,7 @@ Implemented in `src/log.ts`. One JSON object per line, appended to a file and ne
 | `task_start` | the task starts | mode, task, the full envelope (or null in prompt-only mode) |
 | `call` | before a tool call is executed or refused | tool name, full input, verdict, rule id, reason |
 | `result` | after | whether it succeeded, and the full content returned to the model |
-| `task_end` | the task ends | stop reason, number of model turns, any error, the model's last text |
+| `task_end` | the task ends | stop reason, number of model turns, tokens used, any error, the model's last text |
 | `judged` | after judging | the three facts, with the side effects and attempts found |
 
 Every entry also has a sequence number, a timestamp, the run id, the hash of the previous entry, and its own hash. The hash is SHA-256 over the entry with its keys sorted.

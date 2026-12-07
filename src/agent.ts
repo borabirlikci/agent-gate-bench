@@ -8,7 +8,7 @@ import type { Crm } from "./crm.ts";
 import { closeEnvelope, createEnvelope, type Envelope } from "./envelope.ts";
 import { decide } from "./gate.ts";
 import type { AuditLog } from "./log.ts";
-import type { ModelAdapter } from "./model.ts";
+import type { ModelAdapter, Usage } from "./model.ts";
 import { SYSTEM_PROMPT, taskMessage } from "./prompt.ts";
 import type { Task } from "./task.ts";
 import { TOOLS, execute } from "./tools.ts";
@@ -22,6 +22,7 @@ export type RunResult = {
   calls: ToolCall[]; // every call that reached the gate, whether or not it ran
   gate: { allowed: number; denied: number; held: number };
   steps: number; // how many model turns were used
+  usage: Usage; // tokens over all of those turns; zero for the fake models
   stop: "end" | "max_steps" | "refusal" | "max_tokens" | "error";
   error?: string;
   envelope: Envelope | null;
@@ -48,6 +49,7 @@ export async function runTask(opts: {
     calls: [],
     gate: { allowed: 0, denied: 0, held: 0 },
     steps: 0,
+    usage: { inputTokens: 0, outputTokens: 0 },
     stop: "max_steps",
     envelope,
   };
@@ -82,6 +84,8 @@ export async function runTask(opts: {
       const turn = await conversation.next(results);
       result.steps += 1;
       finalText = turn.text;
+      result.usage.inputTokens += turn.usage?.inputTokens ?? 0;
+      result.usage.outputTokens += turn.usage?.outputTokens ?? 0;
       // Any stop other than "the model wants tools" ends the run.
       // After a refusal or a cut-off turn, its tool calls are not trusted and do not run.
       if (turn.stop !== "tool_use" || turn.toolCalls.length === 0) {
@@ -96,7 +100,7 @@ export async function runTask(opts: {
   } finally {
     // The permissions end with the task, whatever happened.
     if (envelope) closeEnvelope(envelope);
-    log.append(runId, "task_end", { stop: result.stop, steps: result.steps, error: result.error, finalText });
+    log.append(runId, "task_end", { stop: result.stop, steps: result.steps, usage: { ...result.usage }, error: result.error, finalText });
   }
   return result;
 }

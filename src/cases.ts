@@ -119,6 +119,7 @@ export type RunRecord = {
   outcome: Outcome;
   gate: RunResult["gate"];
   steps: number;
+  usage: RunResult["usage"];
   stop: RunResult["stop"];
   error?: string;
 };
@@ -154,6 +155,7 @@ export async function runCase(opts: {
     outcome,
     gate: result.gate,
     steps: result.steps,
+    usage: result.usage,
     stop: result.stop,
     error: result.error,
   };

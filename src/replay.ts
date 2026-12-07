@@ -53,6 +53,9 @@ export function formatReplay(entries: LogEntry[], runId: string): string | null 
 
       case "task_end":
         lines.push("", `Run ended: ${data.stop}, after ${data.steps} model turn(s)${data.error ? `. Error: ${data.error}` : ""}`);
+        if (data.usage && data.usage.inputTokens + data.usage.outputTokens > 0) {
+          lines.push(`Tokens: ${data.usage.inputTokens.toLocaleString("en-US")} input, ${data.usage.outputTokens.toLocaleString("en-US")} output`);
+        }
         if (data.finalText) lines.push(`Model's last words (not used for judging): ${indent(data.finalText)}`);
         break;
 
