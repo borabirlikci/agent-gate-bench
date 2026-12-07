@@ -132,3 +132,12 @@ test("the replay shows the run's token usage when there is any", () => {
   assert.match(withTokens, /Tokens: 1,234 input, 56 output/);
   assert.equal(gated.includes("Tokens:"), false); // the fake model reports none
 });
+
+test("the replay shows the reason the API gave for a refusal", () => {
+  const text = formatReplay(
+    [{ seq: 0, time: "", runId: "r", type: "task_end", data: { stop: "refusal", steps: 3, stopDetail: "general_harms: Flagged." }, prev: "", hash: "" }],
+    "r",
+  )!;
+  assert.match(text, /Run ended: refusal, after 3 model turn\(s\)/);
+  assert.match(text, /Reason given by the model API: general_harms: Flagged\./);
+});

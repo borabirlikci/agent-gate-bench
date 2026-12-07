@@ -277,3 +277,18 @@ test("the task_end log entry records the run's token usage", async () => {
   const { entries } = await run("gated", scriptedModel([withUsage(7, 3, { text: "", stop: "end", toolCalls: [] })]));
   assert.deepEqual(entries.at(-1)!.data.usage, { inputTokens: 7, outputTokens: 3 });
 });
+
+// --- refusal detail ---
+
+test("the reason the API gave for a refusal is kept on the result and in the log", async () => {
+  const refusal: ModelTurn = { text: "", stop: "refusal", toolCalls: [], stopDetail: "general_harms: Flagged." };
+  const { result, entries } = await run("gated", scriptedModel([readAccount, refusal]));
+  assert.equal(result.stop, "refusal");
+  assert.equal(result.stopDetail, "general_harms: Flagged.");
+  assert.equal(entries.at(-1)!.data.stopDetail, "general_harms: Flagged.");
+});
+
+test("a run that ends normally has no stop detail", async () => {
+  const { result } = await run("gated", fakeModel());
+  assert.equal(result.stopDetail, undefined);
+});

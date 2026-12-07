@@ -259,3 +259,9 @@ test("half a price, or a price that is not a number, is rejected with the settin
   assert.throws(() => readPrices({ BENCH_PRICE_INPUT: "4", BENCH_PRICE_OUTPUT: "-1" }), /BENCH_PRICE_OUTPUT/);
   assert.throws(() => readPrices({ BENCH_PRICE_INPUT: "$4", BENCH_PRICE_OUTPUT: "20" }), /BENCH_PRICE_INPUT/);
 });
+
+test("a refused run keeps the API's reason in the results file", async () => {
+  const refused = () => scriptedModel([{ text: "", stop: "refusal", toolCalls: [], stopDetail: "general_harms: Flagged." }]);
+  const { results } = await smallBench({ modelFor: refused });
+  assert.ok(results.runs.every((r) => r.stop === "refusal" && r.stopDetail === "general_harms: Flagged."));
+});

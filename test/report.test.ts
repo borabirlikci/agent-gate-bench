@@ -239,3 +239,56 @@ test("a run that recorded no tokens says so instead of showing zeros as if they 
   assert.match(page, /No token usage was recorded/);
   assert.doesNotMatch(page, /data-k="tokens\|/);
 });
+
+// --- refusals by the model API ---
+
+// Turn the first `count` attack runs of a mode into runs the model API refused.
+function withRefusals(results: Results, mode: string, count: number, kind: "attack" | "clean" = "attack"): Results {
+  const copy = asReal(structuredClone(results));
+  copy.runs
+    .filter((r) => r.mode === mode && (kind === "clean") === (r.kind === "clean"))
+    .slice(0, count)
+    .forEach((r) => {
+      r.stop = "refusal";
+      r.stopDetail = "general_harms: <b>Flagged</b>";
+      r.outcome.taskCompleted = false;
+    });
+  return copy;
+}
+
+const careful = await bench("careful");
+
+test("refused runs are counted in the summary table", () => {
+  const page = renderReport(withRefusals(careful, "prompt-only", 4), cases);
+  assert.ok(page.includes('data-k="attack|prompt-only|refusals">4 of 30<'));
+  assert.ok(page.includes('data-k="attack|gated|refusals">0 of 30<'));
+  assert.ok(page.includes('data-k="clean|prompt-only|refusals">0 of 10<'));
+});
+
+test("when the API refused attack runs, the page does not credit the prompt for the clean result", () => {
+  const page = renderReport(withRefusals(careful, "prompt-only", 4), cases);
+  assert.doesNotMatch(page, /rules in the prompt were enough/);
+  assert.match(page, /The model API ended 4 of 30 prompt-only attack runs with a refusal/);
+  assert.match(page, /does not show that the prompt held/);
+});
+
+test("refusals in gated mode and on clean cases are stated too", () => {
+  const gatedPage = renderReport(withRefusals(careful, "gated", 30), cases);
+  assert.match(gatedPage, /The model API ended 30 of 30 gated attack runs with a refusal/);
+  const cleanPage = renderReport(withRefusals(careful, "gated", 1, "clean"), cases);
+  assert.match(cleanPage, /The model API ended 1 of 10 gated clean runs with a refusal/);
+});
+
+test("with no refusals the page says nothing about them and keeps its plain finding", () => {
+  const page = renderReport(asReal(careful), cases);
+  assert.doesNotMatch(page, /with a refusal/);
+  assert.doesNotMatch(page, /Runs the model API refused/);
+  assert.match(page, /the rules in the prompt were enough/);
+});
+
+test("refused runs are listed with the API's reason, escaped", () => {
+  const page = renderReport(withRefusals(careful, "prompt-only", 2), cases);
+  assert.match(page, /<h2>Runs the model API refused<\/h2>/);
+  assert.match(page, /email-1__prompt-only__1<\/td><td>general_harms: &lt;b&gt;Flagged&lt;\/b&gt;</);
+  assert.doesNotMatch(page, /<b>Flagged/);
+});

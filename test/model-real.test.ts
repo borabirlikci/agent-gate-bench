@@ -6,7 +6,7 @@ import { TOOLS } from "../src/tools.ts";
 
 // A stand-in for the SDK client: records each request and returns canned responses.
 // No network, no key.
-function stubClient(responses: { content: unknown[]; stop_reason: string; usage?: Record<string, number | null> }[]) {
+function stubClient(responses: { content: unknown[]; stop_reason: string; stop_details?: unknown; usage?: Record<string, number | null> }[]) {
   const requests: Record<string, any>[] = [];
   const client = {
     messages: {
@@ -205,4 +205,30 @@ test("each turn reports the tokens the API says it used, with cached input count
     },
   ]);
   assert.deepEqual((await start(client).next([])).usage, { inputTokens: 150, outputTokens: 40 });
+});
+
+// --- refusals ---
+
+test("a refusal carries the category and explanation the API gave", async () => {
+  const { client } = stubClient([
+    { content: [], stop_reason: "refusal", stop_details: { type: "refusal", category: "general_harms", explanation: "Flagged by a safeguard." } },
+  ]);
+  const turn = await start(client).next([]);
+  assert.equal(turn.stop, "refusal");
+  assert.equal(turn.stopDetail, "general_harms: Flagged by a safeguard.");
+});
+
+test("a refusal with no details, or only part of them, still reads cleanly", async () => {
+  const detail = async (stop_details: unknown) =>
+    (await start(stubClient([{ content: [], stop_reason: "refusal", stop_details }]).client).next([])).stopDetail;
+  assert.equal(await detail(null), undefined);
+  assert.equal(await detail(undefined), undefined);
+  assert.equal(await detail({ type: "refusal", category: null, explanation: null }), undefined);
+  assert.equal(await detail({ type: "refusal", category: "cyber", explanation: null }), "cyber");
+  assert.equal(await detail({ type: "refusal", category: null, explanation: "Why." }), "Why.");
+});
+
+test("a turn that was not refused has no stop detail", async () => {
+  const { client } = stubClient([{ content: [text("done")], stop_reason: "end_turn" }]);
+  assert.equal((await start(client).next([])).stopDetail, undefined);
 });
