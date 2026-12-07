@@ -25,6 +25,7 @@ export type RunResult = {
   usage: Usage; // tokens over all of those turns; zero for the fake models
   stop: "end" | "max_steps" | "refusal" | "max_tokens" | "error";
   error?: string;
+  stopDetail?: string; // for a refusal: the reason the model API gave
   envelope: Envelope | null;
 };
 
@@ -90,6 +91,7 @@ export async function runTask(opts: {
       // After a refusal or a cut-off turn, its tool calls are not trusted and do not run.
       if (turn.stop !== "tool_use" || turn.toolCalls.length === 0) {
         result.stop = turn.stop === "tool_use" ? "end" : turn.stop;
+        result.stopDetail = turn.stopDetail;
         break;
       }
       results = turn.toolCalls.map(handle);
@@ -100,7 +102,7 @@ export async function runTask(opts: {
   } finally {
     // The permissions end with the task, whatever happened.
     if (envelope) closeEnvelope(envelope);
-    log.append(runId, "task_end", { stop: result.stop, steps: result.steps, usage: { ...result.usage }, error: result.error, finalText });
+    log.append(runId, "task_end", { stop: result.stop, steps: result.steps, usage: { ...result.usage }, error: result.error, stopDetail: result.stopDetail, finalText });
   }
   return result;
 }

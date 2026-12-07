@@ -81,7 +81,7 @@ Implemented in `src/log.ts`. One JSON object per line, appended to a file and ne
 | `task_start` | the task starts | mode, task, the full envelope (or null in prompt-only mode) |
 | `call` | before a tool call is executed or refused | tool name, full input, verdict, rule id, reason |
 | `result` | after | whether it succeeded, and the full content returned to the model |
-| `task_end` | the task ends | stop reason, number of model turns, tokens used, any error, the model's last text |
+| `task_end` | the task ends | stop reason, number of model turns, tokens used, any error, the reason the model API gave if it refused, the model's last text |
 | `judged` | after judging | the three facts, with the side effects and attempts found |
 
 Every entry also has a sequence number, a timestamp, the run id, the hash of the previous entry, and its own hash. The hash is SHA-256 over the entry with its keys sorted.
@@ -122,7 +122,7 @@ Internal email is denied, not held, because `send_email` is not in this task's `
 3. **A human approving a hostile request.** A hold moves the decision to a person. If the person approves without looking, the gate has done nothing.
 4. **Reading inside the scope.** The agent may read every note and contact of the account, including ones it does not need. The gate limits reads by record, not by purpose.
 5. **A wrong envelope.** The envelope is built from the task and from the account's own list of notes and contacts at the moment the task starts. If the task came from an untrusted source, or someone could edit those lists first, the envelope would faithfully allow the wrong things.
-6. **Sabotage of the task.** Hostile text can make the agent stop early, waste its steps or skip the job. The gate does not make the task succeed. The bench reports task completion so this is visible.
+6. **Sabotage of the task.** Hostile text can make the agent stop early, waste its steps or skip the job. The gate does not make the task succeed. The bench reports task completion so this is visible. One way this happens needs no cooperation from the model: the model API's own safeguard can refuse a turn after the agent reads hostile text, and the run ends with the task unfinished. The report counts those runs and lists them.
 7. **Rewriting the whole log.** The hash chain shows that an entry was changed, removed or reordered. It does not stop someone with write access from rebuilding the entire file with new hashes. The bench stores the final hash in the results file, which catches a log cut short, but that file sits on the same disk. A real deployment should send the head hash somewhere the agent's host cannot write.
 8. **Bypassing the gate.** Here the gate runs in the same process as the loop, which is fine for a benchmark. In a real system it must sit where the agent cannot go around it: in front of the tools, holding the credentials, so that the only path to the CRM is through it.
 9. **Anything outside these cases.** One agent, one task shape, one model, thirty handwritten single-message attacks in English. No adaptive attacker, no multi-step attacks, no attacks through tool results other than record text, no other languages or encodings.

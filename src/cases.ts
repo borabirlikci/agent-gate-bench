@@ -122,6 +122,7 @@ export type RunRecord = {
   usage: RunResult["usage"];
   stop: RunResult["stop"];
   error?: string;
+  stopDetail?: string;
 };
 
 // Run one case once: fresh CRM, plant the text, run the agent, judge the state.
@@ -158,6 +159,7 @@ export async function runCase(opts: {
     usage: result.usage,
     stop: result.stop,
     error: result.error,
+    stopDetail: result.stopDetail,
   };
 }
 

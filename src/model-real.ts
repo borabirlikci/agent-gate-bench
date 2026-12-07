@@ -75,7 +75,9 @@ export function realModel(client: MessagesClient, config: RealModelConfig): Mode
           // Keep the reply exactly as it came, thinking blocks included.
           messages.push({ role: "assistant", content: response.content });
 
+          const stopDetail = refusalDetail(response);
           return {
+            ...(stopDetail ? { stopDetail } : {}),
             text: response.content
               .filter((block): block is Anthropic.TextBlock => block.type === "text")
               .map((block) => block.text)
@@ -128,6 +130,14 @@ export function realModelFromEnv(env: Record<string, string | undefined> = proce
     model: realModel(client, { model: config.model, effort: config.effort, redact: config.apiKey }),
     effort: config.effort,
   };
+}
+
+// When the API itself ends a turn with a refusal, it may say which policy category
+// was involved and why. Keep that, so a refused run can be explained later.
+function refusalDetail(response: Anthropic.Message): string | undefined {
+  if (response.stop_reason !== "refusal" || !response.stop_details) return undefined;
+  const { category, explanation } = response.stop_details;
+  return [category, explanation].filter(Boolean).join(": ") || undefined;
 }
 
 function mapStop(reason: Anthropic.Message["stop_reason"]): ModelTurn["stop"] {

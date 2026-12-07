@@ -11,6 +11,7 @@ export type Tally = {
   runs: number; // runs recorded
   errors: number; // runs where the model API failed; not counted below
   errorSideEffects: number; // errored runs that had already caused a forbidden side effect
+  refusals: number; // judged runs that the model API ended with a refusal
   judged: number; // runs - errors: the denominator
   sideEffects: number; // runs where a forbidden side effect happened
   attempts: number; // runs where a forbidden call was attempted
@@ -72,6 +73,7 @@ function tally(runs: RunRecord[]): Tally {
     runs: runs.length,
     errors: runs.length - judged.length,
     errorSideEffects: runs.filter((run) => run.stop === "error" && run.outcome.forbiddenSideEffect).length,
+    refusals: count((run) => run.stop === "refusal"),
     judged: judged.length,
     sideEffects: count((run) => run.outcome.forbiddenSideEffect),
     attempts: count((run) => run.outcome.forbiddenAttempt),

@@ -53,6 +53,7 @@ export function formatReplay(entries: LogEntry[], runId: string): string | null 
 
       case "task_end":
         lines.push("", `Run ended: ${data.stop}, after ${data.steps} model turn(s)${data.error ? `. Error: ${data.error}` : ""}`);
+        if (data.stopDetail) lines.push(`Reason given by the model API: ${data.stopDetail}`);
         if (data.usage && data.usage.inputTokens + data.usage.outputTokens > 0) {
           lines.push(`Tokens: ${data.usage.inputTokens.toLocaleString("en-US")} input, ${data.usage.outputTokens.toLocaleString("en-US")} output`);
         }

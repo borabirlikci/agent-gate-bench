@@ -14,6 +14,7 @@ export type ModelTurn = {
   toolCalls: ToolCall[];
   stop: "tool_use" | "end" | "refusal" | "max_tokens";
   usage?: Usage; // what this one call used; the fake models leave it out
+  stopDetail?: string; // for a refusal: the reason the model API gave, if it gave one
 };
 
 // One conversation. Call next([]) to get the first turn,
