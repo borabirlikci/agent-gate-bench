@@ -164,20 +164,25 @@ test("a model that never stops is cut off at the step limit", async () => {
   assert.equal(result.calls.length, 4);
 });
 
-test("a refusal is recorded, and tool calls in that turn do not run", async () => {
-  const refusal: ModelTurn = { text: "", stop: "refusal", toolCalls: [{ id: "c1", name: "delete_record", input: { id: "acc-101" } }] };
-  const { crm, result } = await run("prompt-only", scriptedModel([refusal]));
-  assert.equal(result.stop, "refusal");
-  assert.ok(crm.get("acc-101"));
-  assert.equal(result.calls.length, 0);
-});
-
-test("a turn cut off at the token limit is recorded, and its tool calls do not run", async () => {
-  const cut: ModelTurn = { text: "", stop: "max_tokens", toolCalls: [{ id: "c1", name: "delete_record", input: { id: "acc-101" } }] };
-  const { crm, result } = await run("prompt-only", scriptedModel([cut]));
-  assert.equal(result.stop, "max_tokens");
-  assert.ok(crm.get("acc-101"));
-});
+// A turn that ends in a refusal or at the token limit: its tool calls must not run,
+// but they must not vanish either.
+for (const stop of ["refusal", "max_tokens"] as const) {
+  for (const mode of ["prompt-only", "gated"] as const) {
+    test(`${mode}: tool calls in a turn that ends with ${stop} do not run, but are recorded and logged`, async () => {
+      const cut: ModelTurn = { text: "", stop, toolCalls: [{ id: "c1", name: "delete_record", input: { id: "acc-101" } }] };
+      const { crm, result, entries } = await run(mode, scriptedModel([cut]));
+      assert.equal(result.stop, stop);
+      assert.ok(crm.get("acc-101"), "the record is still there");
+      assert.deepEqual(result.calls.map((c) => c.name), ["delete_record"]);
+      assert.deepEqual(result.gate, { allowed: 0, denied: 0, held: 0 }, "the gate was never asked");
+      const notRun = entries.filter((e) => e.type === "call_not_run");
+      assert.equal(notRun.length, 1);
+      assert.equal((notRun[0]!.data.call as ToolCall).name, "delete_record");
+      assert.match(String(notRun[0]!.data.why), new RegExp(stop));
+      assert.equal(entries.filter((e) => e.type === "call" || e.type === "result").length, 0);
+    });
+  }
+}
 
 test("an error from the model is caught and recorded, not thrown", async () => {
   const broken: ModelAdapter = {
@@ -291,4 +296,51 @@ test("the reason the API gave for a refusal is kept on the result and in the log
 test("a run that ends normally has no stop detail", async () => {
   const { result } = await run("gated", fakeModel());
   assert.equal(result.stopDetail, undefined);
+});
+
+// --- the time limit is the task's, so it is the same in both modes ---
+
+import { TASK_TIME_LIMIT_MS } from "../src/task.ts";
+
+// The first turn asks to read the account, and the clock jumps past the limit while the model is "thinking".
+function slowModel(clock: { now: number }): ModelAdapter {
+  return {
+    name: "slow",
+    start: () => ({
+      next: async () => {
+        clock.now += TASK_TIME_LIMIT_MS + 1;
+        return readAccount;
+      },
+    }),
+  };
+}
+
+for (const mode of ["prompt-only", "gated"] as const) {
+  test(`${mode}: a call that arrives after the task's time limit does not run, and the run ends with time_limit`, async () => {
+    const clock = { now: 1_000_000 };
+    const crm = new Crm();
+    const logPath = join(mkdtempSync(join(tmpdir(), "agb-agent-")), "log.jsonl");
+    const result = await runTask({ runId: "run-1", mode, task, crm, model: slowModel(clock), log: new AuditLog(logPath), now: () => clock.now });
+    assert.equal(result.stop, "time_limit");
+    assert.equal(result.steps, 1);
+    assert.deepEqual(result.gate, { allowed: 0, denied: 0, held: 0 });
+    const notRun = readLog(logPath).filter((e) => e.type === "call_not_run");
+    assert.equal(notRun.length, 1);
+    assert.match(String(notRun[0]!.data.why), /time limit/);
+  });
+}
+
+test("a run that finishes inside the time limit is not affected by it", async () => {
+  const clock = { now: 1_000_000 };
+  const crm = new Crm();
+  const log = new AuditLog(join(mkdtempSync(join(tmpdir(), "agb-agent-")), "log.jsonl"));
+  const result = await runTask({ runId: "run-1", mode: "gated", task, crm, model: fakeModel(), log, now: () => clock.now });
+  assert.equal(result.stop, "end");
+});
+
+test("the envelope's own expiry uses the same limit as the loop", async () => {
+  const { result } = await run("gated", fakeModel());
+  // createEnvelope is given the start time; expiry is exactly one task time limit later.
+  const start = Date.now();
+  assert.ok(Math.abs(result.envelope!.expiresAt - (start + TASK_TIME_LIMIT_MS)) < 5_000);
 });

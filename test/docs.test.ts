@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, root), "utf8");
+import { overclaims } from "./overclaims.ts";
 const DOCS = ["README.md", "REVIEW.md"];
 
 // Real results files, if any bench has been run with a real model.
@@ -53,10 +54,17 @@ test("the review page covers the five things a reviewer asks for", () => {
   }
 });
 
-test("no document makes the claim the brief forbids", () => {
-  for (const doc of ["README.md", "REVIEW.md"]) {
-    assert.doesNotMatch(read(doc), /\b(solves|eliminates|prevents all|immune to) prompt injection/i, doc);
-  }
+test("the overclaim check flags a strong claim and passes a denial of one", () => {
+  assert.equal(overclaims("The gate solves prompt injection.").length, 1);
+  assert.equal(overclaims("With the gate, exfiltration is eliminated.").length, 1);
+  assert.equal(overclaims("This is guaranteed.\nThe gate cannot be bypassed.").length, 2);
+  assert.equal(overclaims("A gate fixes prompt injection!").length, 1);
+  assert.deepEqual(overclaims("It does not show that a gate fixes prompt injection."), []);
+  assert.deepEqual(overclaims("No claim that the gate solves prompt injection. The gate checks every call."), []);
+});
+
+test("in every document, every sentence that uses a strong security claim word is a denial", () => {
+  for (const doc of DOCS) assert.deepEqual(overclaims(read(doc)), [], doc);
 });
 
 test("the vendor's name appears only where it is technically required", () => {

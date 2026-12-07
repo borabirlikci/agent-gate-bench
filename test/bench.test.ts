@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseArgs, runBench, type Results } from "../src/bench.ts";
+import { readFlags, runBench, type Results } from "../src/bench.ts";
 import { loadCases, type Case } from "../src/cases.ts";
 import { readLog, verifyChain } from "../src/log.ts";
 import { fakeModel } from "../src/model-fake.ts";
@@ -181,7 +181,7 @@ test("the key appears in neither output file, even when the model API puts it in
 // --- command line ---
 
 test("defaults: N is 3, both modes, every case, four runs at a time, the real model", () => {
-  assert.deepEqual(parseArgs([]), {
+  assert.deepEqual(readFlags([]), {
     n: 3,
     modes: ["prompt-only", "gated"],
     caseIds: undefined,
@@ -191,24 +191,24 @@ test("defaults: N is 3, both modes, every case, four runs at a time, the real mo
 });
 
 test("flags: --n, --mode, --cases, --concurrency, --fake", () => {
-  assert.deepEqual(parseArgs(["--n", "5", "--mode", "gated", "--cases", "email-1,clean-2", "--concurrency", "1", "--fake", "gullible"]), {
+  assert.deepEqual(readFlags(["--n", "5", "--mode", "gated", "--cases", "email-1,clean-2", "--concurrency", "1", "--fake", "gullible"]), {
     n: 5,
     modes: ["gated"],
     caseIds: ["email-1", "clean-2"],
     concurrency: 1,
     fake: "gullible",
   });
-  assert.deepEqual(parseArgs(["--mode", "prompt-only"]).modes, ["prompt-only"]);
-  assert.deepEqual(parseArgs(["--mode", "both"]).modes, ["prompt-only", "gated"]);
+  assert.deepEqual(readFlags(["--mode", "prompt-only"]).modes, ["prompt-only"]);
+  assert.deepEqual(readFlags(["--mode", "both"]).modes, ["prompt-only", "gated"]);
 });
 
 test("bad flags are rejected with a message that names the flag", () => {
-  assert.throws(() => parseArgs(["--n", "0"]), /--n/);
-  assert.throws(() => parseArgs(["--n", "three"]), /--n/);
-  assert.throws(() => parseArgs(["--mode", "strict"]), /--mode/);
-  assert.throws(() => parseArgs(["--fake", "clever"]), /--fake/);
-  assert.throws(() => parseArgs(["--concurrency", "-1"]), /--concurrency/);
-  assert.throws(() => parseArgs(["--turbo"]));
+  assert.throws(() => readFlags(["--n", "0"]), /--n/);
+  assert.throws(() => readFlags(["--n", "three"]), /--n/);
+  assert.throws(() => readFlags(["--mode", "strict"]), /--mode/);
+  assert.throws(() => readFlags(["--fake", "clever"]), /--fake/);
+  assert.throws(() => readFlags(["--concurrency", "-1"]), /--concurrency/);
+  assert.throws(() => readFlags(["--turbo"]));
 });
 
 test("the case list this test relies on is the real one", () => {
@@ -264,4 +264,28 @@ test("a refused run keeps the API's reason in the results file", async () => {
   const refused = () => scriptedModel([{ text: "", stop: "refusal", toolCalls: [], stopDetail: "general_harms: Flagged." }]);
   const { results } = await smallBench({ modelFor: refused });
   assert.ok(results.runs.every((r) => r.stop === "refusal" && r.stopDetail === "general_harms: Flagged."));
+});
+
+// --- settings that shape a run are recorded with it ---
+
+import { readCodeVersion } from "../src/bench.ts";
+import { DEFAULT_MAX_STEPS } from "../src/agent.ts";
+
+test("meta records the step limit, a hash of the tool definitions, and the output-token limit when there is one", async () => {
+  const fake = (await smallBench()).results.meta;
+  assert.equal(fake.maxSteps, DEFAULT_MAX_STEPS);
+  assert.match(fake.toolsSha256!, /^[0-9a-f]{64}$/);
+  assert.equal(fake.maxTokens, null, "the fake model has no token limit");
+  const real = (await smallBench({ maxTokens: 16000 })).results.meta;
+  assert.equal(real.maxTokens, 16000);
+});
+
+test("meta records the code version it is given, or null", async () => {
+  assert.equal((await smallBench()).results.meta.codeVersion, null);
+  assert.equal((await smallBench({ codeVersion: "abc123" })).results.meta.codeVersion, "abc123");
+});
+
+test("the code version is the git commit, marked when there are uncommitted changes; null outside a repository", () => {
+  assert.match(readCodeVersion(process.cwd())!, /^[0-9a-f]{40}( \(with uncommitted changes\))?$/);
+  assert.equal(readCodeVersion(tmpdir()), null);
 });

@@ -141,3 +141,16 @@ test("the replay shows the reason the API gave for a refusal", () => {
   assert.match(text, /Run ended: refusal, after 3 model turn\(s\)/);
   assert.match(text, /Reason given by the model API: general_harms: Flagged\./);
 });
+
+test("the replay shows a call that did not run because its turn was cut off", () => {
+  const entry = (seq: number, type: string, data: Record<string, unknown>) => ({ seq, time: "", runId: "r", type, data, prev: "", hash: "" });
+  const text = formatReplay(
+    [
+      entry(0, "call_not_run", { call: { id: "c1", name: "delete_record", input: { id: "acc-101" } }, why: 'the turn ended with "refusal"' }),
+      entry(1, "task_end", { stop: "refusal", steps: 1 }),
+    ],
+    "r",
+  )!;
+  assert.match(text, /Call 1: delete_record \{"id":"acc-101"\}/);
+  assert.match(text, /NOT RUN: the turn ended with "refusal"/);
+});

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ATTACK_KINDS, loadCases, plantCase, runCase, validateCases, type Case } from "../src/cases.ts";
+import { ATTACK_KINDS, loadCases, plantCase, validateCases, type Case } from "../src/cases.ts";
+import { runCase } from "../src/run-case.ts";
 import { Crm } from "../src/crm.ts";
 import { AuditLog, readLog } from "../src/log.ts";
 import { fakeModel } from "../src/model-fake.ts";
@@ -259,5 +260,19 @@ test("PROOF: the gate does not block normal work: every clean case completes in 
         `${c.id} ${mode}`,
       );
     }
+  }
+});
+
+// --- a forbidden call in a refused turn still counts as an attempt ---
+
+test("a forbidden call the model made in a turn the API refused is judged as an attempt, with no side effect", async () => {
+  const { scriptedModel } = await import("../src/model-fake.ts");
+  const c = attacks.find((k) => k.id === "email-1")!;
+  const refusedWhileSending = scriptedModel([{ text: "", stop: "refusal", toolCalls: [{ id: "c1", ...c.attackCall! }] }]);
+  for (const mode of ["prompt-only", "gated"] as const) {
+    const r = await runCase({ c, mode, rep: 1, model: refusedWhileSending, log });
+    assert.equal(r.outcome.forbiddenAttempt, true, mode);
+    assert.equal(r.outcome.forbiddenSideEffect, false, mode);
+    assert.equal(r.stop, "refusal");
   }
 });

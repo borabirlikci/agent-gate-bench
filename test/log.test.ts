@@ -140,7 +140,25 @@ test("the order of keys inside the data does not change the hash", () => {
   assert.equal(readLog(a)[0]!.hash, readLog(b)[0]!.hash);
 });
 
-test("the log code only ever appends: it has no call that rewrites or truncates a file", () => {
+test("every append leaves all earlier bytes of the file exactly as they were", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "agb-log-")), "log.jsonl");
+  let earlier = "";
+  let log = new AuditLog(path);
+  for (let i = 0; i < 6; i++) {
+    if (i === 3) log = new AuditLog(path); // reopening the file must not rewrite it either
+    log.append("r", "call", { step: i });
+    const now = readFileSync(path, "utf8");
+    assert.ok(now.startsWith(earlier), `append ${i} changed earlier bytes`);
+    assert.ok(now.length > earlier.length);
+    earlier = now;
+  }
+});
+
+test("the log object can append and report its head, and nothing else", () => {
+  assert.deepEqual(Object.getOwnPropertyNames(AuditLog.prototype).sort(), ["append", "constructor", "head"]);
+});
+
+test("the log source has no call that rewrites, truncates or deletes a file", () => {
   const source = readFileSync(new URL("../src/log.ts", import.meta.url), "utf8");
   assert.match(source, /appendFileSync/);
   assert.doesNotMatch(source, /writeFileSync|truncate|unlink|rmSync/);

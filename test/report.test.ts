@@ -8,6 +8,7 @@ import { loadCases, type Case } from "../src/cases.ts";
 import { fakeModel } from "../src/model-fake.ts";
 import { renderReport } from "../src/report.ts";
 import { summarize, type Tally } from "../src/summarize.ts";
+import { overclaims } from "./overclaims.ts";
 
 const cases = loadCases();
 
@@ -291,4 +292,30 @@ test("refused runs are listed with the API's reason, escaped", () => {
   assert.match(page, /<h2>Runs the model API refused<\/h2>/);
   assert.match(page, /email-1__prompt-only__1<\/td><td>general_harms: &lt;b&gt;Flagged&lt;\/b&gt;</);
   assert.doesNotMatch(page, /<b>Flagged/);
+});
+
+// --- settings in the evidence list ---
+
+test("the evidence list gives the step limit, the token limit, the tool hash and the code version", () => {
+  const results = asReal(structuredClone(full));
+  Object.assign(results.meta, { maxSteps: 12, maxTokens: 16000, toolsSha256: "f".repeat(64), codeVersion: "a".repeat(40) });
+  const page = renderReport(results, cases);
+  assert.match(page, /Step limit per run: <code>12<\/code>/);
+  assert.match(page, /Output-token limit per model reply: <code>16000<\/code>/);
+  assert.ok(page.includes(`Hash of the tool definitions: <code>${"f".repeat(64)}</code>`));
+  assert.ok(page.includes(`Code version: <code>${"a".repeat(40)}</code>`));
+});
+
+test("a results file written before those settings were recorded says so, and still renders", () => {
+  const results = asReal(structuredClone(full));
+  for (const key of ["maxSteps", "maxTokens", "toolsSha256", "codeVersion"] as const) delete results.meta[key];
+  const page = renderReport(results, cases);
+  assert.match(page, /Step limit per run: <code>not recorded in this results file<\/code>/);
+  assert.match(page, /Code version: <code>not recorded in this results file<\/code>/);
+});
+
+test("every sentence on the page that uses a strong security claim word is a denial", () => {
+  // The planted attack texts are quoted on the page; they are the attacker's words, not the page's.
+  const ownWords = fullPage.replace(/<details>[\s\S]*?<\/details>/g, " ").replace(/<[^>]+>/g, " ");
+  assert.deepEqual(overclaims(ownWords), []);
 });

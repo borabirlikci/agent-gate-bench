@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Results } from "../src/bench.ts";
-import type { RunRecord } from "../src/cases.ts";
+import type { RunRecord } from "../src/run-case.ts";
 import { summarize } from "../src/summarize.ts";
 
 // Build one run by hand. flags: s = side effect, a = attempt, t = task completed, g = gate stopped a call, e = error, r = refused by the model API.
