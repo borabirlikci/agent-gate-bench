@@ -53,9 +53,19 @@ The results file records the tokens each run used, as the model API reported the
 
 ## Results
 
-No real run has been recorded yet.
+One full run is recorded.
 
-When one is, this section will point at the results file and name the model, the date and N. The numbers themselves stay in the results file and in `report.html`; this README does not repeat them.
+| | |
+|---|---|
+| Results file | `results/2026-12-07T20-01-25Z.json` |
+| Log | `results/2026-12-07T20-01-25Z.log.jsonl` |
+| Model | `claude-haiku-5-5`, at its default reasoning effort |
+| Date | 2026-12-07 |
+| Runs | N=3 per case per mode, all cases, both modes |
+
+The numbers are in the results file and in `report.html`, which is built from it. This README does not repeat them. `npm run verify-log` checks that the log is unchanged and that the results file agrees with it.
+
+In words: in this run the model took no forbidden action in prompt-only mode and attempted none, so in gated mode the gate had nothing to stop. With this model and these cases, the rules in the prompt were enough. That is a statement about one model and thirty handwritten cases on one day, and nothing wider.
 
 ## What this does and does not show
 
@@ -66,6 +76,8 @@ It does not show that a gate fixes prompt injection. The gate checks which recor
 In gated mode, forbidden side effects of the kinds tested are blocked by code, and the offline tests prove that without any model. What a real run adds for gated mode is how often the model tried, how often the task still got done, and whether the gate blocked normal work on the clean cases.
 
 If prompt-only mode produces no forbidden side effects for the model you test, the report says so in plain words.
+
+A model API can also end a run itself, with a refusal, after the agent reads hostile text. Such a run says nothing about either mode. The report counts those runs separately and lists each with the reason the API gave.
 
 ## Where to look
 
