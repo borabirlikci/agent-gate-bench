@@ -2,6 +2,7 @@
   "name": "agent-gate-bench",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Measures how often an AI agent takes a forbidden action when its rules live only in the prompt, and when a policy gate in code checks every action.",
   "type": "module",
   "engines": {

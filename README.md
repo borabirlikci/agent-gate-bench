@@ -109,3 +109,7 @@ A model API can also end a run itself, with a refusal, after the agent reads hos
 | `src/replay.ts`, `src/verify-log.ts` | Replay one run; verify the log |
 
 Other documents: `REVIEW.md` is the page for a security reviewer.
+
+## Licence
+
+MIT. See `LICENSE`.
