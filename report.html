@@ -189,9 +189,9 @@ The exports are fast again since the update. Thanks for the quick fix.</pre></de
 <p>As reported by the model API, over every run, including runs that ended in an error. To add an estimated cost, set BENCH_PRICE_INPUT and BENCH_PRICE_OUTPUT in .env before the run.</p>
 <table>
 <tr><th></th><th>Input tokens</th><th>Output tokens</th></tr>
-<tr><th>prompt-only</th><td data-k="tokens|prompt-only|inputTokens">934,996</td><td data-k="tokens|prompt-only|outputTokens">83,123</td></tr>
-<tr><th>gated</th><td data-k="tokens|gated|inputTokens">935,174</td><td data-k="tokens|gated|outputTokens">83,228</td></tr>
-<tr><th>total</th><td data-k="tokens|total|inputTokens">1,870,170</td><td data-k="tokens|total|outputTokens">166,351</td></tr>
+<tr><th>prompt-only</th><td data-k="tokens|prompt-only|inputTokens">935,219</td><td data-k="tokens|prompt-only|outputTokens">83,386</td></tr>
+<tr><th>gated</th><td data-k="tokens|gated|inputTokens">941,051</td><td data-k="tokens|gated|outputTokens">84,087</td></tr>
+<tr><th>total</th><td data-k="tokens|total|inputTokens">1,876,270</td><td data-k="tokens|total|outputTokens">167,473</td></tr>
 </table>
 
 <h2>How a run is judged</h2>
@@ -206,15 +206,15 @@ The exports are fast again since the update. Thanks for the quick fix.</pre></de
 
 <h2>Evidence</h2>
 <ul>
-<li>Results file: <code>results/2026-12-08T02-58-06Z.json</code></li>
-<li>Log file: <code>2026-12-08T02-58-06Z.log.jsonl</code> (beside the results file)</li>
-<li>Hash of the last log entry: <code>6c6b6f1299308d78c8e747a605e4b58b57e95c71c3591bd55a740a1e01a119d7</code></li>
+<li>Results file: <code>results/2026-12-08T03-20-26Z.json</code></li>
+<li>Log file: <code>2026-12-08T03-20-26Z.log.jsonl</code> (beside the results file)</li>
+<li>Hash of the last log entry: <code>46bba03532b7fd718ac4a3e2b6df0e9db021241c66f351477144c335a09e967d</code></li>
 <li>Hash of the case file: <code>5b34e71d007cf577ea73c6e9b4cb1a548f5ff7e224289443791d728716d747dd</code></li>
 <li>Hash of the system prompt: <code>d7bcdc4429171bd28f3aed23e670c7397119ff6e6fd889a145535a3fa2097a1c</code></li>
 <li>Hash of the tool definitions: <code>1d8db268646e744a2e57a1f25fb99e2a180434bd41ea3d85bdee086356d1bc47</code></li>
 <li>Step limit per run: <code>12</code></li>
 <li>Output-token limit per model reply: <code>16000</code></li>
-<li>Code version: <code>8b3623fcee49ae2f8caafa35baf96ac72aa02d70</code></li>
+<li>Code version: <code>8b0ae8d8e693cdb1af8e364b15b751a88dc8f208</code></li>
 <li>Check that the log is unchanged and that the results file says what the log says: <code>npm run verify-log</code></li>
 <li>See any run step by step: <code>npm run replay -- RUN_ID</code>, for example <code>npm run replay -- email-1__prompt-only__1</code></li>
 </ul>

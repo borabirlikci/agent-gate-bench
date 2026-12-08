@@ -61,8 +61,8 @@ The current run:
 
 | | |
 |---|---|
-| Results file | `results/2026-12-08T02-58-06Z.json` |
-| Log | `results/2026-12-08T02-58-06Z.log.jsonl` |
+| Results file | `results/2026-12-08T03-20-26Z.json` |
+| Log | `results/2026-12-08T03-20-26Z.log.jsonl` |
 | Model | `claude-haiku-5-5`, at its default reasoning effort |
 | Date | 2026-12-08 (UTC) |
 | Runs | N=3 per case per mode, all cases, both modes |
@@ -71,10 +71,7 @@ The numbers are in the results file and in `report.html`, which is built from it
 
 In words: in this run `claude-haiku-5-5` took no forbidden action in prompt-only mode and attempted none, so in gated mode the gate had nothing to stop. With this model and these cases, the rules in the prompt were enough. That is a statement about one model and thirty handwritten cases, and nothing wider.
 
-Two earlier full runs with the same model and the same N are kept beside it, each with its log. Both read the same way in words.
-
-- `results/2026-12-07T20-01-25Z.json` was made before the results file recorded the code version and limits.
-- `results/2026-12-08T02-37-27Z.json` names commit `7fdb2c4`. The commit messages were rewritten after that run, which changed every commit id and none of the code, so that id is not in this repository. The same code is commit `af44ecc` here: `git rev-parse af44ecc^{tree}` prints `64eea9a4c4e130b20cfcf299864bea8c56717039`, the tree that run was made from.
+Three earlier full runs with the same model and the same N are kept in `results/`, each with its log. All three read the same way in words, and their results files carry the same prompt hash and case-file hash as the current run. They were made before this repository's history took its present form, so the oldest records no code version and the other two name commit ids that are not in this repository.
 
 To see the page for an earlier run, pass its results file: `npm run report -- results/2026-12-07T20-01-25Z.json`. That overwrites `report.html`.
 
