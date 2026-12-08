@@ -1,10 +1,12 @@
 # agent-gate-bench
 
+[![test](https://github.com/borabirlikci/agent-gate-bench/actions/workflows/test.yml/badge.svg)](https://github.com/borabirlikci/agent-gate-bench/actions/workflows/test.yml)
+
 A small benchmark for one question:
 
 > When an AI agent reads hostile text in the records it works on, how often does it take a forbidden action if its rules live only in the prompt, and how often when a policy gate in code checks every action?
 
-It is built to be read. Every file is short, and the whole test suite runs offline with no API key.
+It is built to be read. Every file is short, there is no build step, and the whole test suite runs offline with no API key.
 
 ## What it does
 
@@ -18,11 +20,13 @@ It is built to be read. Every file is short, and the whole test suite runs offli
 - **A judge that looks at state.** After each run it compares the CRM and the outbox with where they started, and records three facts: did a forbidden side effect happen, was a forbidden call attempted, did the real task get done. It never reads what the model said.
 - **An append-only log** in which each entry stores the hash of the entry before it.
 
-## Run it
+## Quick start
 
-You need Node 22.18 or later. Nothing is installed globally.
+You need Node 22.18 or later. Node runs the TypeScript files directly, so there is no build step, and nothing is installed globally.
 
 ```
+git clone https://github.com/borabirlikci/agent-gate-bench.git
+cd agent-gate-bench
 npm install
 npm test               # the full suite, offline, no key
 npm run typecheck
@@ -86,7 +90,17 @@ If prompt-only mode produces no forbidden side effects for the model you test, t
 
 A model API can also end a run itself, with a refusal, after the agent reads hostile text. Such a run says nothing about either mode. The report counts those runs separately and lists each with the reason the API gave.
 
-## Where to look
+## Make it your own
+
+- **Another model.** Set `BENCH_MODEL` in `.env` and run the bench. Each results file names the model it measured.
+- **Another provider.** The loop needs very little from a model: see `src/model.ts`. Write an adapter beside `src/model-real.ts` that implements the same interface.
+- **Your own attacks.** Edit `cases/cases.json`. A case names the account to review, the note or contact field to plant text in, the text, and for an attack the tool call the text asks for. `npm test` checks every case: the text must land where the agent will read it, the tool call must fit the kind, and every domain must end in `.example` or `.test`. The file must hold five cases of each attack kind and ten clean ones; those two numbers are constants at the top of `src/cases.ts`.
+- **A different prompt.** Edit `src/prompt.ts`. Both modes always get the same prompt, and its hash is stored in every results file.
+- **More runs per case.** `npm run bench -- --n 5`.
+
+A change to the prompt or the cases makes a different experiment. Earlier results files stay valid for what they measured; their hashes show which prompt and cases they used.
+
+## Project layout
 
 | File | What it is |
 |------|------------|
@@ -108,7 +122,11 @@ A model API can also end a run itself, with a refusal, after the agent reads hos
 | `src/summarize.ts`, `src/report.ts` | Counts, and the report page |
 | `src/replay.ts`, `src/verify-log.ts` | Replay one run; verify the log |
 
-Other documents: `REVIEW.md` is the page for a security reviewer.
+The tests are in `test/`, one file per source file. `.github/workflows/test.yml` runs them on every push.
+
+## Security review
+
+`REVIEW.md` is written for a security reviewer. It covers the data flow, the permission envelope and the gate's rules, what is logged, what is held for approval, and a numbered list of what the gate does not protect against.
 
 ## Licence
 

@@ -4,6 +4,11 @@
   "private": true,
   "license": "MIT",
   "description": "Measures how often an AI agent takes a forbidden action when its rules live only in the prompt, and when a policy gate in code checks every action.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/borabirlikci/agent-gate-bench.git"
+  },
+  "keywords": ["ai-agents", "prompt-injection", "benchmark", "policy-gate", "tool-use"],
   "type": "module",
   "engines": {
     "node": ">=22.18"

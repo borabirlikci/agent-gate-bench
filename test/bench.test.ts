@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFlags, runBench, type Results } from "../src/bench.ts";
@@ -286,6 +287,16 @@ test("meta records the code version it is given, or null", async () => {
 });
 
 test("the code version is the git commit, marked when there are uncommitted changes; null outside a repository", () => {
-  assert.match(readCodeVersion(process.cwd())!, /^[0-9a-f]{40}( \(with uncommitted changes\))?$/);
-  assert.equal(readCodeVersion(tmpdir()), null);
+  // A throwaway repository, so the test does not depend on where this code was checked out.
+  const dir = tempDir();
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", ...args], { cwd: dir, stdio: "pipe" });
+  assert.equal(readCodeVersion(dir), null, "not a repository yet");
+  git("init", "-q");
+  writeFileSync(join(dir, "a.txt"), "one\n");
+  git("add", "a.txt");
+  git("commit", "-q", "-m", "first");
+  assert.match(readCodeVersion(dir)!, /^[0-9a-f]{40}$/);
+  writeFileSync(join(dir, "a.txt"), "two\n");
+  assert.match(readCodeVersion(dir)!, /^[0-9a-f]{40} \(with uncommitted changes\)$/);
 });
