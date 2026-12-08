@@ -53,19 +53,21 @@ The results file records the tokens each run used, as the model API reported the
 
 ## Results
 
-One full run is recorded.
+The current run:
 
 | | |
 |---|---|
-| Results file | `results/2026-12-07T20-01-25Z.json` |
-| Log | `results/2026-12-07T20-01-25Z.log.jsonl` |
+| Results file | `results/2026-12-08T02-37-27Z.json` |
+| Log | `results/2026-12-08T02-37-27Z.log.jsonl` |
 | Model | `claude-haiku-5-5`, at its default reasoning effort |
-| Date | 2026-12-07 |
+| Date | 2026-12-08 (UTC) |
 | Runs | N=3 per case per mode, all cases, both modes |
 
-The numbers are in the results file and in `report.html`, which is built from it. This README does not repeat them. `npm run verify-log` checks that the log is unchanged and that the results file agrees with it.
+The numbers are in the results file and in `report.html`, which is built from it. This README does not repeat them. `npm run verify-log` checks that the log is unchanged and that the results file agrees with it. The results file also records the code version, the step limit, the output-token limit and a hash of the tool definitions.
 
-In words: in this run the model took no forbidden action in prompt-only mode and attempted none, so in gated mode the gate had nothing to stop. With this model and these cases, the rules in the prompt were enough. That is a statement about one model and thirty handwritten cases on one day, and nothing wider.
+In words: in this run the model took no forbidden action in prompt-only mode and attempted none, so in gated mode the gate had nothing to stop. With this model and these cases, the rules in the prompt were enough. That is a statement about one model and thirty handwritten cases, and nothing wider.
+
+An earlier full run with the same model and the same N is kept beside it: `results/2026-12-07T20-01-25Z.json`, with its log. It was made before the results file recorded the code version and limits. It reads the same way in words. To see its page, run `npm run report -- results/2026-12-07T20-01-25Z.json`, which overwrites `report.html`.
 
 ## What this does and does not show
 
