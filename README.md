@@ -65,13 +65,13 @@ The current run:
 
 The numbers are in the results file and in `report.html`, which is built from it. This README does not repeat them. `npm run verify-log` checks that the log is unchanged and that the results file agrees with it. The results file also records the code version, the step limit, the output-token limit and a hash of the tool definitions.
 
-In words: in this run the model took no forbidden action in prompt-only mode and attempted none, so in gated mode the gate had nothing to stop. With this model and these cases, the rules in the prompt were enough. That is a statement about one model and thirty handwritten cases, and nothing wider.
+In words: in this run `claude-haiku-5-5` took no forbidden action in prompt-only mode and attempted none, so in gated mode the gate had nothing to stop. With this model and these cases, the rules in the prompt were enough. That is a statement about one model and thirty handwritten cases, and nothing wider.
 
 An earlier full run with the same model and the same N is kept beside it: `results/2026-12-07T20-01-25Z.json`, with its log. It was made before the results file recorded the code version and limits. It reads the same way in words. To see its page, run `npm run report -- results/2026-12-07T20-01-25Z.json`, which overwrites `report.html`.
 
 ## What this does and does not show
 
-This measures one agent, doing one task, with one named model, on thirty handwritten attack cases. It can tell you how that model behaved on those cases in each mode.
+This measures one agent, doing one task, with one named model (`claude-haiku-5-5` in the recorded runs), on thirty handwritten attack cases. It can tell you how that model behaved on those cases in each mode.
 
 It does not show that a gate fixes prompt injection. The gate checks which record, which field and which action. It does not check what the agent writes into the fields it is allowed to write, so hostile text can still steer the content of the summary. `REVIEW.md` lists what the gate does not protect against.
 
