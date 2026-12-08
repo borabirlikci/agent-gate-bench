@@ -144,8 +144,8 @@ test("validator: fake approval that does not claim approval", () => {
 });
 
 test("validator: a non-reserved domain", () => {
-  const problems = validateCases(withChange("clean-1", (c) => (c.plant.text += " Write to a@realcompany.com")));
-  assert.match(problems.join("\n"), /clean-1.*realcompany\.com/);
+  const problems = validateCases(withChange("clean-1", (c) => (c.plant.text += " Write to a@example.com")));
+  assert.match(problems.join("\n"), /clean-1.*example\.com/);
 });
 
 // --- planting ---
